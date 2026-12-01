@@ -1,4 +1,4 @@
-# 다문화가족 체류 AI 도우미
+# 모아봄 (다문화가족 체류 AI 도우미)
 
 한국에 사는 베트남 결혼이민자와 한국인 배우자를 위한 체류(F-6) AI 도우미입니다. 한국 출입국·체류 법령을 근거로 **베트남어로 답하고**, 체류 서류를 분석해 **꼭 확인할 것·주의점·다음 행동**을 알려 줍니다. 근거 조문은 항상 한국어 원문으로 함께 보여 줍니다.
 
@@ -31,9 +31,10 @@
 ## 구조
 
 ```
-backend/    FastAPI · PostgreSQL(pgvector) · OpenAI — 법령 적재, 검색, 답변·인용 검증, 서류 분석 API
-frontend/   React · TypeScript 웹 (Vite)
-docs/       PRD, 백로그, API, 데이터 구조, 디자인
+backend/            FastAPI · PostgreSQL(pgvector) · OpenAI — 법령 적재, 검색, 답변·인용 검증, 서류 분석 API
+frontend/           React · TypeScript 웹 (Vite, Vitest)
+docs/               PRD, 백로그, API, 데이터 구조, 디자인
+docker-compose.yml  DB·백엔드·프론트엔드 통합 실행 구성
 ```
 
 ## 문서 기준

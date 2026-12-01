@@ -48,7 +48,7 @@
 - [ ] (LLM) 질문에 식별정보 패턴이 있으면 마스킹한 질문만 LLM에 보낸다.
 - [ ] (LLM) 체류 허가 가능성이나 개별 사건의 결론을 단정하지 않는다. 판단이 필요한 질문에는 전문가·출입국 상담 필요 표시를 붙인다.
 
-자동 회귀 검증은 질문 길이 경계, 화면 언어 전달, 스트림 이벤트 순서, 근거 없는 답변의 상담 안내, 인용 연결과 숫자 단위 확인을 다룬다. 실제 번역 품질이나 화면 표시 자체는 이 테스트의 검증 범위에 포함되지 않는다. [질문 테스트](../../backend/tests/test_chat_guards.py) · [인용 테스트](../../backend/tests/test_citations.py) · [숫자 테스트](../../backend/tests/test_numbers.py)
+자동 회귀 검증은 질문 길이 경계, 화면 언어 전달, 스트림 이벤트 순서, 근거 없는 답변의 상담 안내, 인용 연결과 숫자 단위 확인, 익명 격리·속도 제한·타임아웃 복구·모의 DB 스트리밍을 다룬다. 실제 번역 품질이나 화면 표시 자체는 이 테스트의 검증 범위에 포함되지 않는다. [질문 테스트](../../backend/tests/test_chat_guards.py) · [인용 테스트](../../backend/tests/test_citations.py) · [숫자 테스트](../../backend/tests/test_numbers.py) · [스트리밍·보안 테스트](../../backend/tests/test_streaming_and_security.py) · [안정성 테스트](../../backend/tests/test_rag_stability.py)
 
 ## US-02 근거 조문 보기
 
@@ -164,7 +164,7 @@
 ### 검증 결과
 
 - `test_language_api.py`에서 채팅과 문서 업로드 요청의 `lang`을 생략하면 `vi`가 적용되고, `ko`를 넘기면 해당 요청에 한국어가 적용되는 것을 확인했다. 채팅 응답 문구와 업로드 API가 분석 서비스에 넘기는 언어를 검증했다.
-- `npm run build` 통과, `npm run lint` 오류 0건·경고 4건. 브라우저에서 VI/KO 전환, 새로고침 후 언어 유지, 실제 문서 분석 결과와 근거 원문 표시는 미확인이다.
+- 이후 `npm run lint` 경고 0건·오류 0건 및 `npm run build` 통과, Vitest(`npm test`) 5개 스위트(17개 테스트) 통과를 확인했다(mock 기반 단위·컴포넌트 검증 포함). 실제 브라우저 E2E 클릭을 통한 VI/KO 전환, 새로고침 후 언어 유지, 실제 문서 분석 결과와 근거 원문 표시는 미확인이다.
 
 ## US-09 샘플 서류 체험 (제외)
 

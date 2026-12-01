@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > 내 취향은 `~/.claude/CLAUDE.md`, 내 컴퓨터 경로는 `CLAUDE.local.md`(git 제외)에 씁니다. API 키·비밀번호는 어디에도 적지 않습니다.
 
 ## 프로젝트
-- 서비스: 다문화가족 체류 AI 도우미. 한국에 사는 베트남 결혼이민자와 한국인 배우자가 체류(F-6) 질문을 하면 한국 출입국·체류 법령을 근거로 베트남어로 답하고, 체류 서류를 분석해 꼭 확인할 것·주의점·다음 행동을 알려 준다. 근거 조문은 한국어 원문으로 같이 보여 준다.
+- 서비스: 모아봄(다문화가족 체류 AI 도우미). 한국에 사는 베트남 결혼이민자와 한국인 배우자가 체류(F-6) 질문을 하면 한국 출입국·체류 법령을 근거로 베트남어로 답하고, 체류 서류를 분석해 꼭 확인할 것·주의점·다음 행동을 알려 준다. 근거 조문은 한국어 원문으로 같이 보여 준다.
 - 사용자: 결혼이민자(베트남어), 한국인 배우자(한국어). 로그인 없이 브라우저 익명 ID로 구분한다.
 - 일정: 8주 과정. 4주차까지 동작하는 MVP, 8주차 최종 데모.
 - 서비스 결과는 법률 정보이며 법률 자문·체류 허가가 아니다. 화면·문서에서 혼동되게 쓰지 않는다.
@@ -37,7 +37,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 서버: Python·FastAPI (비동기, SQLAlchemy async)
 - DB: PostgreSQL + pgvector, 마이그레이션은 Alembic
 - LLM: OpenAI (구조화 출력 + 임베딩). 서버에서만 호출
-- 테스트: pytest(서버), `npm run build`·`npm run lint`(화면). LLM은 `LLM_FAKE=true` 또는 테스트 대역으로 대신한다
+- 테스트: pytest(서버), `npm run build`·`npm run lint`·`npm test`(화면). LLM은 `LLM_FAKE=true` 또는 테스트 대역으로 대신한다
 - 실행 명령: README "실행 방법"에 실제로 돌려 본 명령만 적는다. 추측한 명령은 적지 않는다
 
 ## 도메인 핵심 (코드를 쓸 때 지킬 것)

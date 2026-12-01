@@ -1,6 +1,6 @@
 # PRD (제품 요구사항 문서) v2.0
 
-- 프로젝트: 다문화가족 체류 AI 도우미
+- 프로젝트: 모아봄 (다문화가족 체류 AI 도우미)
 - 작성일: 2026-11-09
 - 관련 문서: [백로그](requirements/backlog.md), [사용자 흐름](requirements/user-flows.md), [MVP 범위](decisions/mvp-scope.md), [기술 스택](STACK.md), [데이터 구조](DATA-MODEL.md), [API](API.md), [디자인](DESIGN.md)
 
@@ -54,7 +54,8 @@
 | 서버 | Python·FastAPI (비동기) |
 | DB | PostgreSQL + pgvector |
 | LLM | OpenAI (구조화 출력, 임베딩). 서버에서만 호출 |
-| 테스트 | pytest(서버), 빌드·린트(화면). `LLM_FAKE`로 LLM 없이 흐름 확인 |
+| 법령 번역 | Azure Translator 표준 NMT (F0, 서버 호출) |
+| 테스트 | pytest(서버), 빌드·린트·Vitest(화면). `LLM_FAKE`로 LLM 없이 흐름 확인 |
 
 ## 5. 화면 구조
 

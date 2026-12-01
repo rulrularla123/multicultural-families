@@ -43,8 +43,8 @@ npm install
 npm run dev                             # http://localhost:5173
 ```
 
-- 화면은 `http://127.0.0.1:8000/api/v1`을 호출한다 (`frontend/src/api/client.ts`). 백엔드 CORS는 `http://localhost:5173`·`http://127.0.0.1:5173`만 허용한다(`app/core/config.py`의 `cors_origins`).
-- `npm run build`(타입 체크 + 빌드), `npm run lint`(oxlint)로 확인한다.
+- 화면의 API 기본 주소는 `VITE_API_BASE_URL` 환경변수(기본값 `http://127.0.0.1:8000/api/v1`, [frontend/.env.example](../frontend/.env.example))로 설정합니다. 백엔드 CORS 기본 허용값은 `http://localhost:5173`·`http://127.0.0.1:5173`입니다(`app/core/config.py`의 `cors_origins`).
+- `npm run lint`(oxlint), `npm run build`(타입 체크 + 빌드), `npm test`(Vitest)로 확인한다.
 - Claude Code 세션에서는 저장소 루트의 `.claude/launch.json`에 등록된 `frontend-dev` 설정으로 미리보기 브라우저에서 바로 열 수 있다.
 
 ## 테스트
@@ -63,4 +63,4 @@ TEST_DB=1 .venv/bin/python -m pytest -q          # 위 DB 적재 후 API 전체 
 | `app/generation/` | 답변 생성(구조화 출력), 인용 검증, 숫자 검증 |
 | `app/documents/` | 서류 추출(PDF·DOCX), 조항 분할, 서류 파악·질문, 분석 |
 | `app/services/` | 채팅·서류 분석 상태 처리 |
-| `app/api/v1/` | `/api/v1/chat`, `/documents`, `/provisions`, `/search` |
+| `app/api/v1/` | `/api/v1/chat`, `/documents`, `/provisions`, `/search`, `/questions`, `/usage/summary` |

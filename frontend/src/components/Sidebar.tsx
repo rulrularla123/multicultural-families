@@ -31,7 +31,10 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
     <aside className="sidebar">
       <div className="sidebar__top">
         <button className="sidebar__brand" onClick={() => navigate({ name: 'home' })} title={t('brand.title')}>
-          <span className="brand-badge">{t('brand.badge')}</span>
+          <svg className="brand-mark" viewBox="0 0 28 28" aria-hidden>
+            <circle cx="11" cy="14" r="8" />
+            <circle cx="17" cy="14" r="8" />
+          </svg>
           <span className="sidebar__brand-text">
             <strong>{t('brand.title')}</strong>
           </span>

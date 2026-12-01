@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import Steps from '../components/Steps'
 import { ApiError } from '../api/client'
 import { uploadDocument } from '../api/documents'
 import { ErrorBox } from '../components/States'
 
 export default function Upload() {
-  const { lang, t, navigate } = useApp()
+  const { lang, t, navigate, refreshDocuments } = useApp()
   const [dragging, setDragging] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +27,7 @@ export default function Upload() {
     setBusy(true)
     try {
       const analysis = await uploadDocument(file, lang)
+      refreshDocuments()
       navigate({ name: 'document', id: analysis.id })
     } catch (e) {
       setError(errorMessage(e))
@@ -45,7 +46,6 @@ export default function Upload() {
 
       <div
         className={`upload-dropzone${dragging ? ' dragging' : ''}`}
-        onClick={() => !busy && inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
@@ -57,8 +57,6 @@ export default function Upload() {
           const file = e.dataTransfer.files?.[0]
           if (file) void handleFile(file)
         }}
-        role="button"
-        tabIndex={0}
       >
         <p>{busy ? t('upload.uploading') : t('upload.dragHint')}</p>
         <small className="upload-dropzone__meta">{t('dash.cta.formats')}</small>
@@ -66,10 +64,7 @@ export default function Upload() {
           className="btn"
           type="button"
           disabled={busy}
-          onClick={(e) => {
-            e.stopPropagation()
-            inputRef.current?.click()
-          }}
+          onClick={() => inputRef.current?.click()}
         >
           {t('upload.choose')}
         </button>

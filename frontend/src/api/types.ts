@@ -223,6 +223,8 @@ export interface AnalysisResult {
   open_questions: OpenQuestion[]
   document_claims: InfoItem[]
   not_immigration: boolean
+  number_checks?: NumberCheck[]
+  truncated?: boolean
 }
 
 export interface ChecklistItem {

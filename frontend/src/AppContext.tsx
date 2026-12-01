@@ -1,9 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Lang } from './api/types'
+import { AppCtx } from './appState'
+import type { AppContextValue } from './appState'
 import { t as translate } from './i18n'
 import type { View } from './nav'
-import { sameView } from './nav'
+import { hashToView, sameView, viewToHash } from './nav'
 
 function loadLang(): Lang {
   try {
@@ -15,21 +17,39 @@ function loadLang(): Lang {
   return 'vi'
 }
 
-interface AppContextValue {
-  lang: Lang
-  setLang: (l: Lang) => void
-  t: (key: string) => string
-  view: View
-  navigate: (v: View) => void
-  back: () => void
-  canGoBack: boolean
+function initialView(): View {
+  if (typeof window === 'undefined') return { name: 'home' }
+  return hashToView(window.location.hash)
 }
 
-const AppCtx = createContext<AppContextValue | null>(null)
+function syncHash(v: View) {
+  if (typeof window === 'undefined') return
+  const next = viewToHash(v)
+  if (window.location.hash !== next) window.location.hash = next
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(loadLang)
-  const [stack, setStack] = useState<View[]>([{ name: 'home' }])
+  const [stack, setStack] = useState<View[]>(() => [initialView()])
+  const [docsVersion, setDocsVersion] = useState(0)
+
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+
+  useEffect(() => {
+    function onHashChange() {
+      const target = hashToView(window.location.hash)
+      setStack((prev) => {
+        const current = prev[prev.length - 1]
+        if (current && sameView(current, target)) return prev
+        if (target.name === 'home' || target.name === 'myDocuments' || target.name === 'chat') return [target]
+        return [...prev, target]
+      })
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l)
@@ -41,6 +61,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const navigate = useCallback((v: View) => {
+    syncHash(v)
     setStack((prev) => {
       if (prev.length > 0 && sameView(prev[prev.length - 1], v)) return prev
       if (v.name === 'home' || v.name === 'myDocuments' || v.name === 'chat') return [v]
@@ -49,7 +70,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const back = useCallback(() => {
-    setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
+    setStack((prev) => {
+      if (prev.length <= 1) return prev
+      const next = prev.slice(0, -1)
+      syncHash(next[next.length - 1])
+      return next
+    })
+  }, [])
+
+  const refreshDocuments = useCallback(() => {
+    setDocsVersion((n) => n + 1)
   }, [])
 
   const value = useMemo<AppContextValue>(
@@ -61,15 +91,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       navigate,
       back,
       canGoBack: stack.length > 1,
+      docsVersion,
+      refreshDocuments,
     }),
-    [lang, setLang, stack, navigate, back],
+    [lang, setLang, stack, navigate, back, docsVersion, refreshDocuments],
   )
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
-}
-
-export function useApp(): AppContextValue {
-  const ctx = useContext(AppCtx)
-  if (!ctx) throw new Error('useApp must be used within AppProvider')
-  return ctx
 }

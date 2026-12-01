@@ -1,4 +1,4 @@
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import type { TranslationStatus } from '../api/types'
 
 export default function LegalTranslation({ text, status }: { text?: string | null; status?: TranslationStatus }) {

@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 
 const KEYS = ['steps.upload', 'steps.questions', 'steps.analyzing', 'steps.result']
 

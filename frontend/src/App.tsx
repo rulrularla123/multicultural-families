@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import './App.css'
-import { AppProvider, useApp } from './AppContext'
+import { AppProvider } from './AppContext'
+import { useApp } from './appState'
 import { ChatStoreProvider } from './chatStore'
 import Sidebar from './components/Sidebar'
 import LegalNotice from './components/LegalNotice'

@@ -1,6 +1,8 @@
 import { ChevronRight } from 'lucide-react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import type { AnalysisListItem } from '../api/types'
+
+const CANCELABLE = new Set(['uploaded', 'questions', 'analyzing', 'review'])
 
 function Num({ value, kind }: { value: number | undefined; kind: string }) {
   if (value === undefined) return <span className="table__num none">—</span>
@@ -9,9 +11,11 @@ function Num({ value, kind }: { value: number | undefined; kind: string }) {
 
 export default function AnalysisTable({
   items,
+  onCancel,
   onDelete,
 }: {
   items: AnalysisListItem[]
+  onCancel?: (id: string) => void
   onDelete?: (id: string) => void
 }) {
   const { t, lang, navigate } = useApp()
@@ -22,6 +26,7 @@ export default function AnalysisTable({
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    timeZone: 'Asia/Seoul',
   })
 
   return (
@@ -53,14 +58,29 @@ export default function AnalysisTable({
               <ChevronRight size={16} strokeWidth={2} aria-hidden />
             </span>
           </button>
-          {onDelete && (
-            <button
-              className="btn btn--ghost table__delete"
-              onClick={() => onDelete(a.id)}
-              aria-label={t('myDocuments.delete')}
-            >
-              {t('myDocuments.delete')}
-            </button>
+          {(onDelete || (onCancel && CANCELABLE.has(a.status))) && (
+            <div className="table__actions">
+              {onCancel && CANCELABLE.has(a.status) && (
+                <button
+                  type="button"
+                  className="btn btn--ghost table__cancel"
+                  onClick={() => onCancel(a.id)}
+                  aria-label={t('myDocuments.cancel')}
+                >
+                  {t('myDocuments.cancel')}
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  className="btn btn--ghost table__delete"
+                  onClick={() => onDelete(a.id)}
+                  aria-label={t('myDocuments.delete')}
+                >
+                  {t('myDocuments.delete')}
+                </button>
+              )}
+            </div>
           )}
         </div>
       ))}

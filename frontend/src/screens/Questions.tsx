@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import { ApiError } from '../api/client'
-import { submitAnswers } from '../api/documents'
+import { cancelAnalysis, submitAnswers } from '../api/documents'
 import type { Analysis, AnswerIn } from '../api/types'
 import { ErrorBox } from '../components/States'
 
 type AnswerState = Record<string, { option_id?: string; text?: string }>
 
 export default function Questions({ analysis, onSubmitted }: { analysis: Analysis; onSubmitted: () => void }) {
-  const { t } = useApp()
+  const { t, navigate, refreshDocuments } = useApp()
   const intake = analysis.intake
   const [answers, setAnswers] = useState<AnswerState>({})
   const [busy, setBusy] = useState(false)
@@ -17,30 +17,50 @@ export default function Questions({ analysis, onSubmitted }: { analysis: Analysi
 
   if (!intake) return null
 
+  function clearMissing(qId: string) {
+    setMissing((prev) => {
+      if (!prev.has(qId)) return prev
+      const next = new Set(prev)
+      next.delete(qId)
+      return next
+    })
+  }
+
   function pick(qId: string, optionId: string) {
     setAnswers((prev) => ({ ...prev, [qId]: { option_id: optionId } }))
+    clearMissing(qId)
   }
 
   function freeText(qId: string, text: string) {
     setAnswers((prev) => ({ ...prev, [qId]: { text } }))
+    if (text.trim()) clearMissing(qId)
   }
+
+  const unansweredCount = intake.questions.filter(
+    (q) => !answers[q.id]?.option_id && !answers[q.id]?.text?.trim(),
+  ).length
 
   async function submit() {
     setError(null)
     const payload: AnswerIn[] = intake!.questions.map((q) => ({
       question_id: q.id,
       option_id: answers[q.id]?.option_id ?? null,
-      text: answers[q.id]?.text ?? null,
+      text: answers[q.id]?.text?.trim() || null,
     }))
     const missingIds = payload.filter((a) => !a.option_id && !a.text).map((a) => a.question_id)
     if (missingIds.length > 0) {
       setMissing(new Set(missingIds))
       setError(t('questions.missing'))
+      document.getElementById(`question-${missingIds[0]}`)?.scrollIntoView?.({
+        behavior: 'smooth',
+        block: 'center',
+      })
       return
     }
     setBusy(true)
     try {
       await submitAnswers(analysis.id, payload)
+      refreshDocuments()
       onSubmitted()
     } catch (e) {
       if (e instanceof ApiError && e.missingQuestionIds) {
@@ -49,6 +69,21 @@ export default function Questions({ analysis, onSubmitted }: { analysis: Analysi
       } else {
         setError(t('upload.error.generic'))
       }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function cancel() {
+    if (!window.confirm(t('questions.cancelConfirm'))) return
+    setError(null)
+    setBusy(true)
+    try {
+      await cancelAnalysis(analysis.id)
+      refreshDocuments()
+      navigate({ name: 'myDocuments' })
+    } catch {
+      setError(t('myDocuments.actionError'))
     } finally {
       setBusy(false)
     }
@@ -81,7 +116,11 @@ export default function Questions({ analysis, onSubmitted }: { analysis: Analysi
       {error && <ErrorBox message={error} />}
 
       {intake.questions.map((q) => (
-        <div key={q.id} className={`question-card${missing.has(q.id) ? '' : ''}`}>
+        <div
+          key={q.id}
+          id={`question-${q.id}`}
+          className={`question-card${missing.has(q.id) ? ' question-card--missing' : ''}`}
+        >
           <p style={{ fontWeight: 600, margin: 0 }}>{q.text}</p>
           <p className="question-why">
             {t('questions.why')} {q.why}
@@ -111,17 +150,39 @@ export default function Questions({ analysis, onSubmitted }: { analysis: Analysi
           {q.allow_free_text && (
             <input
               className="question-freetext"
+              maxLength={500}
               placeholder={t('questions.freeTextPlaceholder')}
               value={answers[q.id]?.text ?? ''}
               onChange={(e) => freeText(q.id, e.target.value)}
             />
           )}
+          {missing.has(q.id) && (
+            <p className="question-missing-msg" role="alert">
+              {t('questions.required')}
+            </p>
+          )}
         </div>
       ))}
 
-      <button className="btn btn--block" disabled={busy} onClick={() => void submit()}>
-        {busy ? t('questions.submitting') : t('questions.submit')}
-      </button>
+      {unansweredCount > 0 && (
+        <p className="page-desc" style={{ margin: 0 }}>
+          {t('questions.remaining').replace('{n}', String(unansweredCount))}
+        </p>
+      )}
+
+      <div className="stack" style={{ gap: 8 }}>
+        <button className="btn btn--block" disabled={busy} onClick={() => void submit()}>
+          {busy ? t('questions.submitting') : t('questions.submit')}
+        </button>
+        <button
+          type="button"
+          className="btn btn--secondary btn--block"
+          disabled={busy}
+          onClick={() => void cancel()}
+        >
+          {t('questions.cancel')}
+        </button>
+      </div>
     </div>
   )
 }

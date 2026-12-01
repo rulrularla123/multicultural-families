@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import { cancelAnalysis, submitAnswers } from '../api/documents'
 import type { Analysis } from '../api/types'
 import { ErrorBox } from '../components/States'
@@ -7,25 +7,35 @@ import { ErrorBox } from '../components/States'
 const STEPS = ['extracted', 'searching', 'analyzing', 'verifying']
 
 export default function Progress({ analysis, onChanged }: { analysis: Analysis; onChanged: () => void }) {
-  const { t, navigate } = useApp()
+  const { t, navigate, refreshDocuments } = useApp()
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const currentIndex = STEPS.indexOf(analysis.stage ?? '')
 
   async function cancel() {
+    if (!window.confirm(t('progress.cancelConfirm'))) return
+    setError(null)
     setBusy(true)
     try {
       await cancelAnalysis(analysis.id)
+      refreshDocuments()
       navigate({ name: 'myDocuments' })
+    } catch {
+      setError(t('myDocuments.actionError'))
     } finally {
       setBusy(false)
     }
   }
 
   async function retry() {
+    setError(null)
     setBusy(true)
     try {
       await submitAnswers(analysis.id, analysis.answers ?? [])
+      refreshDocuments()
       onChanged()
+    } catch {
+      setError(t('upload.error.generic'))
     } finally {
       setBusy(false)
     }
@@ -35,7 +45,7 @@ export default function Progress({ analysis, onChanged }: { analysis: Analysis; 
     return (
       <div className="stack">
         <h1 className="page-title">{t('progress.failed.title')}</h1>
-        <ErrorBox message={analysis.error ?? t('upload.error.generic')} />
+        <ErrorBox message={error ?? analysis.error ?? t('upload.error.generic')} />
         <button className="btn" disabled={busy} onClick={() => void retry()}>
           {t('progress.failed.retry')}
         </button>
@@ -46,6 +56,7 @@ export default function Progress({ analysis, onChanged }: { analysis: Analysis; 
   return (
     <div className="stack">
       <h1 className="page-title">{t('progress.title')}</h1>
+      {error && <ErrorBox message={error} />}
       <div className="progress-steps">
         {STEPS.map((step, i) => (
           <div

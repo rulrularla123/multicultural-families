@@ -1,23 +1,47 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
-import { useApp } from '../AppContext'
-import { setChecklistItem } from '../api/documents'
+import { useApp } from '../appState'
+import { cancelAnalysis, setChecklistItem } from '../api/documents'
 import type { Analysis, Clause } from '../api/types'
 import LegalTranslation from '../components/LegalTranslation'
+import { DevFakeBanner, ErrorBox } from '../components/States'
 
 const CATEGORY_ORDER: Clause['category'][] = ['must_check', 'caution', 'general']
 
-/** 서류 원문에서 결과가 짚은 문구를 형광펜(<mark>)으로 칠한다. 원문에 없는 문구는 건너뛴다. */
-function HighlightedText({ text, highlights }: { text: string; highlights: string[] }) {
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function collectHighlightRanges(text: string, highlights: string[]): [number, number][] {
   const ranges: [number, number][] = []
   for (const h of highlights) {
     if (!h) continue
+    let foundExact = false
     let from = 0
     for (let i = text.indexOf(h, from); i !== -1; i = text.indexOf(h, from)) {
       ranges.push([i, i + h.length])
       from = i + h.length
+      foundExact = true
+    }
+    if (foundExact) continue
+
+    const normalized = h.replace(/^[….\s]+|[….\s]+$/g, '')
+    const tokens = normalized.split(/\s+/).filter(Boolean)
+    if (tokens.length === 0) continue
+    const pattern = tokens.map(escapeRegex).join('\\s+')
+    const re = new RegExp(pattern, 'g')
+    let match: RegExpExecArray | null
+    while ((match = re.exec(text)) !== null) {
+      if (match[0].length === 0) break
+      ranges.push([match.index, match.index + match[0].length])
     }
   }
+  return ranges
+}
+
+/** 서류 원문에서 결과가 짚은 문구를 형광펜(<mark>)으로 칠한다. 원문에 없는 문구는 건너뛴다. */
+function HighlightedText({ text, highlights }: { text: string; highlights: string[] }) {
+  const ranges = collectHighlightRanges(text, highlights)
   ranges.sort((a, b) => a[0] - b[0])
   const parts: React.ReactNode[] = []
   let pos = 0
@@ -33,22 +57,32 @@ function HighlightedText({ text, highlights }: { text: string; highlights: strin
 }
 
 export default function Result({ analysis, onChanged }: { analysis: Analysis; onChanged: () => void }) {
-  const { t, navigate } = useApp()
+  const { t, navigate, refreshDocuments } = useApp()
   const result = analysis.result
   const checklist = analysis.checklist ?? []
   const [pending, setPending] = useState<Set<number>>(new Set())
+  const [checklistError, setChecklistError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [canceling, setCanceling] = useState(false)
 
   if (!result) return null
+
+  const isDevFake =
+    result.summary.includes('[DEV FAKE RESPONSE]') || result.summary_simple.includes('[DEV FAKE RESPONSE]')
 
   const sortedClauses = [...result.clauses].sort(
     (a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category),
   )
 
   async function toggle(index: number, done: boolean) {
+    setChecklistError(null)
     setPending((prev) => new Set(prev).add(index))
     try {
       await setChecklistItem(analysis.id, index, done)
+      refreshDocuments()
       onChanged()
+    } catch {
+      setChecklistError(t('result.checklist.error'))
     } finally {
       setPending((prev) => {
         const next = new Set(prev)
@@ -58,11 +92,28 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
     }
   }
 
+  async function cancel() {
+    if (!window.confirm(t('result.cancelConfirm'))) return
+    setActionError(null)
+    setCanceling(true)
+    try {
+      await cancelAnalysis(analysis.id)
+      refreshDocuments()
+      onChanged()
+    } catch {
+      setActionError(t('myDocuments.actionError'))
+    } finally {
+      setCanceling(false)
+    }
+  }
+
   return (
     <div className="stack">
       <h1 className="page-title">{result.title}</h1>
 
+      {isDevFake && <DevFakeBanner text={t('chat.devFake')} />}
       {result.not_immigration && <div className="state state--error">{t('result.notImmigration')}</div>}
+      {actionError && <ErrorBox message={actionError} />}
 
       <div className="result-summary-card">
         <p style={{ margin: 0, fontWeight: 600 }}>{t('result.summary')}</p>
@@ -158,8 +209,36 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
               <div className="stack" style={{ gap: 8 }}>
                 {result.cautions.map((c, i) => (
                   <div key={i} className="caution-card">
-                    <p style={{ margin: 0, fontWeight: 600 }}>{c.title}</p>
+                    <div className="clause-card__head">
+                      <p style={{ margin: 0, fontWeight: 600 }}>{c.title}</p>
+                      <span className="badge badge--caution">{t(`result.caution.kind.${c.kind}`)}</span>
+                    </div>
                     <p style={{ margin: '4px 0 0', fontSize: 13 }}>{c.explanation_simple}</p>
+                    {(c.explanation_detail || c.detail || c.citations.length > 0) && (
+                      <details style={{ marginTop: 6 }}>
+                        <summary>{t('result.caution.detail')}</summary>
+                        <div className="clause-card__detail">
+                          {(c.explanation_detail || c.detail) && <p>{c.explanation_detail || c.detail}</p>}
+                          {c.citations.map((cite, ci) => (
+                            <div key={ci} style={{ marginTop: 8 }}>
+                              <button
+                                className="citation-card__link"
+                                onClick={() => navigate({ name: 'provision', id: cite.provision_id })}
+                              >
+                                {cite.path || cite.provision_id} <ArrowUpRight size={13} aria-hidden />
+                                {cite.version_warning && (
+                                  <span className="badge badge--caution" style={{ marginLeft: 6 }}>
+                                    {t(`version.${cite.version_warning}`)}
+                                  </span>
+                                )}
+                              </button>
+                              <p style={{ margin: '4px 0' }}>{cite.quote_ko}</p>
+                              <LegalTranslation text={cite.quote_translation} status={cite.translation_status} />
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
                   </div>
                 ))}
               </div>
@@ -174,6 +253,7 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
                   {checklist.filter((c) => c.done).length} / {result.next_actions.length}
                 </span>
               </h2>
+              {checklistError && <ErrorBox message={checklistError} />}
               <div className="checklist-progress" aria-hidden="true">
                 <span
                   style={{
@@ -211,6 +291,13 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
                   <div key={q.id} className="card">
                     <p style={{ margin: 0, fontWeight: 600 }}>{q.question}</p>
                     <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>{q.why}</p>
+                    <button
+                      type="button"
+                      className="open-question-btn"
+                      onClick={() => navigate({ name: 'chat', analysisId: analysis.id, q: q.question })}
+                    >
+                      {t('result.openQuestions.ask')} <ArrowUpRight size={13} aria-hidden />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -220,6 +307,17 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
           <button className="btn btn--block" onClick={() => navigate({ name: 'chat', analysisId: analysis.id })}>
             {t('result.askMore')}
           </button>
+
+          {analysis.status === 'review' && (
+            <button
+              type="button"
+              className="btn btn--secondary btn--block"
+              disabled={canceling}
+              onClick={() => void cancel()}
+            >
+              {t('result.cancel')}
+            </button>
+          )}
         </aside>
       </div>
     </div>

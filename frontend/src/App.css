@@ -74,7 +74,7 @@
 .sidebar__brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex: 1;
   min-width: 0;
   background: none;
@@ -90,10 +90,30 @@
   min-width: 0;
 }
 
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.brand-mark circle:first-child {
+  fill: var(--primary);
+}
+
+.brand-mark circle:last-child {
+  fill: #7aa7ff;
+  mix-blend-mode: multiply;
+}
+
 .sidebar__brand-text strong {
-  font-size: 16px;
+  font-size: 21px;
   font-weight: 800;
-  color: var(--primary-text);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  background: linear-gradient(100deg, #0b3cb0, var(--primary) 55%, #4f8bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

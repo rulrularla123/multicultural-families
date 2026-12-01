@@ -1,6 +1,7 @@
 """질의응답 오케스트레이션. 단계 이벤트를 흘려보내므로 SSE와 일반 JSON 응답 모두에 쓴다."""
 
 import asyncio
+import contextlib
 import json
 import logging
 import time
@@ -68,159 +69,166 @@ async def _answer_stream(
     document = mask(analysis.block)[0] if analysis else None
 
     t0 = time.perf_counter()
-    yield _stage("rewriting", lang)
-    # 문서 후속 질문은 "이 벌금"처럼 문서를 가리키므로, 질의 재작성에 문서 요약을 대화 맥락으로 준다
-    rewrite_history = [{"role": "assistant", "content": mask(analysis.brief)[0]}, *history] if analysis else history
-    rq = await rewrite_query(req.message, lang, rewrite_history)
-    t_rewrite = time.perf_counter()
-    # 기준일: 요청 as_of > 질문에 적힌 날짜 > 분석 당시 기준일 > 오늘
-    as_of = resolve_as_of(rq, req.as_of or (None if rq.as_of or not analysis else analysis.as_of))
+    async with asyncio.timeout(settings.chat_timeout_seconds):
+        yield _stage("rewriting", lang)
+        # 문서 후속 질문은 "이 벌금"처럼 문서를 가리키므로, 질의 재작성에 문서 요약을 대화 맥락으로 준다
+        rewrite_history = [{"role": "assistant", "content": mask(analysis.brief)[0]}, *history] if analysis else history
+        rq = await rewrite_query(req.message, lang, rewrite_history)
+        t_rewrite = time.perf_counter()
+        # 기준일: 요청 as_of > 질문에 적힌 날짜 > 분석 당시 기준일 > 오늘
+        as_of = resolve_as_of(rq, req.as_of or (None if rq.as_of or not analysis else analysis.as_of))
 
-    # 인사·잡담이나 너무 모호한 말은 법령을 찾지 않고 짧게 되묻는다 (하지 않은 질문을 지어내지 않도록)
-    if rq.intent == "smalltalk" or (rq.intent == "unclear" and not analysis):
-        payload = _guide(rq.intent, lang, as_of)
-        await _finish(session, req, analysis, payload, usage)
-        yield {"event": "answer", "data": payload.model_dump(mode="json")}
-        return
+        # 인사·잡담이나 너무 모호한 말은 법령을 찾지 않고 짧게 되묻는다 (하지 않은 질문을 지어내지 않도록)
+        if rq.intent == "smalltalk" or (rq.intent == "unclear" and not analysis):
+            payload = _guide(rq.intent, lang, as_of)
+            await _finish(session, req, analysis, payload, usage)
+            yield {"event": "answer", "data": payload.model_dump(mode="json")}
+            return
 
-    yield _stage("searching", lang)
-    stages: list[str] = []
+        yield _stage("searching", lang)
+        stages: list[str] = []
 
-    async def on_stage(name: str) -> None:
-        stages.append(name)
+        async def on_stage(name: str) -> None:
+            stages.append(name)
 
-    queries = list(dict.fromkeys([*rq.queries_ko, *([mask(q)[0] for q in analysis.search_queries[:1]] if analysis else [])]))
-    items = await retrieve(
-        session,
-        queries,
-        rq.standalone_question,
-        as_of,
-        None,  # 출입국·체류 관련 코퍼스 전체에서 찾는다
-        include_samples=settings.include_samples,
-        on_stage=on_stage,
-    )
-    for name in stages:
-        yield _stage(name, lang)
+        queries = list(dict.fromkeys([*rq.queries_ko, *([mask(q)[0] for q in analysis.search_queries[:1]] if analysis else [])]))
+        items = await retrieve(
+            session,
+            queries,
+            rq.standalone_question,
+            as_of,
+            None,  # 출입국·체류 관련 코퍼스 전체에서 찾는다
+            include_samples=settings.include_samples,
+            on_stage=on_stage,
+        )
+        for name in stages:
+            yield _stage(name, lang)
 
-    if not items:
-        payload = _empty(lang, as_of, rq.queries_ko)
-        payload.analysis_id = analysis.id if analysis else None
-        await _finish(session, req, analysis, payload, usage)
-        yield {"event": "answer", "data": payload.model_dump(mode="json")}
-        return
+        if not items:
+            payload = _empty(lang, as_of, rq.queries_ko)
+            payload.analysis_id = analysis.id if analysis else None
+            await _finish(session, req, analysis, payload, usage)
+            yield {"event": "answer", "data": payload.model_dump(mode="json")}
+            return
 
-    t_search = time.perf_counter()
-    yield _stage("generating", lang)
-    # 답변 문장을 생성되는 대로 흘려보낸다 (delta 이벤트). 생성 작업은 별도 태스크로 돌리고 큐로 받는다
-    queue: asyncio.Queue = asyncio.Queue()
+        t_search = time.perf_counter()
+        yield _stage("generating", lang)
+        # 답변 문장을 생성되는 대로 흘려보낸다 (delta 이벤트). 생성 작업은 별도 태스크로 돌리고 큐로 받는다
+        queue: asyncio.Queue = asyncio.Queue()
 
-    async def on_text(text: str) -> None:
-        await queue.put({"event": "delta", "data": {"text": text}})
+        async def on_text(text: str) -> None:
+            await queue.put({"event": "delta", "data": {"text": text}})
 
-    task = asyncio.create_task(generate_answer(
-        _question(req.message, rq.standalone_question), items, lang, as_of, history, on_text=on_text, document=document
-    ))
-    while not task.done() or not queue.empty():
+        task = asyncio.create_task(generate_answer(
+            _question(req.message, rq.standalone_question), items, lang, as_of, history, on_text=on_text, document=document
+        ))
         try:
-            yield await asyncio.wait_for(queue.get(), timeout=0.25)
-        except TimeoutError:
-            continue
-    ans = task.result()
+            while not task.done() or not queue.empty():
+                try:
+                    yield await asyncio.wait_for(queue.get(), timeout=0.25)
+                except TimeoutError:
+                    continue
+            ans = task.result()
+        finally:
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
 
-    yield _stage("verifying", lang)
-    ans, checks, infos = await _verify(session, ans, as_of)
-    failed = [c for c in checks if not c.ok]
-    marker_errors = alignment_errors(ans.answer, [c.marker for c in ans.citations])
-    retried = bool(marker_errors or (failed and len(failed) * 2 >= len(checks)))
-    if retried:
-        log.info("인용 검증 실패: 원문 %d건, 번호 %d건. 재생성", len(failed), len(marker_errors))
-        feedback = (
-            "Internal check (do not mention it to the user): some citations in your draft were invalid:\n"
-            + "\n".join([*(f"- {c.provision_id}: {c.reason}" for c in failed), *marker_errors])
-            + "\nWrite the complete answer to the user's question again from scratch, citing only provided provisions "
-            "with verbatim quotes. The user must not see any reference to this correction."
-        )
-        yield {"event": "reset", "data": {}}
-        ans = await generate_answer(
-            _question(req.message, rq.standalone_question), items, lang, as_of, history, feedback=feedback,
-            document=document,
-        )
+        yield _stage("verifying", lang)
         ans, checks, infos = await _verify(session, ans, as_of)
+        failed = [c for c in checks if not c.ok]
+        marker_errors = alignment_errors(ans.answer, [c.marker for c in ans.citations])
+        retried = bool(marker_errors or (failed and len(failed) * 2 >= len(checks)))
+        if retried:
+            log.info("인용 검증 실패: 원문 %d건, 번호 %d건. 재생성", len(failed), len(marker_errors))
+            feedback = (
+                "Internal check (do not mention it to the user): some citations in your draft were invalid:\n"
+                + "\n".join([*(f"- {c.provision_id}: {c.reason}" for c in failed), *marker_errors])
+                + "\nWrite the complete answer to the user's question again from scratch, citing only provided provisions "
+                "with verbatim quotes. The user must not see any reference to this correction."
+            )
+            yield {"event": "reset", "data": {}}
+            ans = await generate_answer(
+                _question(req.message, rq.standalone_question), items, lang, as_of, history, feedback=feedback,
+                document=document,
+            )
+            ans, checks, infos = await _verify(session, ans, as_of)
 
-    log.info(
-        "chat timing rewrite=%.1fs search=%.1fs generate+verify=%.1fs retried=%s",
-        t_rewrite - t0, t_search - t_rewrite, time.perf_counter() - t_search, retried,
-    )
-    # 재생성 후에도 본문과 근거를 연결하지 못하면 법적 주장을 최종 답변으로 공개하지 않는다.
-    if alignment_errors(ans.answer, [c.marker for c in ans.citations]):
-        payload = _empty(lang, as_of, queries)
-        payload.kind = "answer"
-        payload.answer = t("citation_unverified", lang)
-        payload.needs_expert = True
-        payload.notice = t("low_confidence", lang)
-        payload.analysis_id = analysis.id if analysis else None
+        log.info(
+            "chat timing rewrite=%.1fs search=%.1fs generate+verify=%.1fs retried=%s",
+            t_rewrite - t0, t_search - t_rewrite, time.perf_counter() - t_search, retried,
+        )
+        # 재생성 후에도 본문과 근거를 연결하지 못하면 법적 주장을 최종 답변으로 공개하지 않는다.
+        if alignment_errors(ans.answer, [c.marker for c in ans.citations]):
+            payload = _empty(lang, as_of, queries)
+            payload.kind = "answer"
+            payload.answer = t("citation_unverified", lang)
+            payload.needs_expert = True
+            payload.notice = t("low_confidence", lang)
+            payload.analysis_id = analysis.id if analysis else None
+            await _finish(session, req, analysis, payload, usage)
+            yield {"event": "answer", "data": payload.model_dump(mode="json")}
+            return
+
+        # 검증을 통과한 연결만 번호를 정리한다. 사용하지 않은 인용은 목록에서 뺀다.
+        ans.answer, pairs = align_citations(ans.answer, [(c.marker, (c, chk)) for c, chk in zip(ans.citations, checks)])
+        # 재생성 후에도 실패한 인용은 verified=false로 남겨 앱에서 경고를 보이고, 신뢰도를 낮춘다
+        bad = sum(not chk.ok for _, chk in pairs)
+        if bad and bad * 3 > len(pairs):
+            ans.confidence = "low"
+        elif bad and ans.confidence == "high":
+            ans.confidence = "medium"
+
+        # 답변 속 금액·기간·벌점 숫자가 인용·검색된 조문 원문에 있는지 확인하고, 없으면 신뢰도를 한 단계 낮춘다
+        number_checks = check_numbers(ans.answer, _number_sources(ans, infos, items, analysis))
+        missing = [c for c in number_checks if c.status == "not_found"]
+        log.info("number checks verified=%d not_found=%d %s", len(number_checks) - len(missing), len(missing),
+                 [c.text for c in missing])
+        if missing:
+            ans.confidence = {"high": "medium", "medium": "low"}.get(ans.confidence, "low")
+
+        context_by_id = {i.provision_id: i for i in items}
+        translations = await translate_texts([c.quote_ko for c, chk in pairs if chk.ok], lang)
+        translated = iter(translations)
+        payload = AnswerPayload(
+            lang=lang,
+            as_of=as_of,
+            answer=ans.answer,
+            citations=[
+                CitationOut(
+                    index=n + 1,
+                    provision_id=chk.corrected_id or c.provision_id,
+                    quote_ko=c.quote_ko,
+                    **(next(translated) if chk.ok else Translation(status="not_verified")).citation_fields(),
+                    verified=chk.ok,
+                    verify_error=chk.reason,
+                    version_warning=_version_warning(infos, chk.corrected_id or c.provision_id, c.provision_id),
+                )
+                for n, (c, chk) in enumerate(pairs)
+            ],
+            confidence=ans.confidence,
+            needs_expert=ans.needs_expert or ans.confidence == "low",
+            follow_up_questions=ans.follow_up_questions,
+            notice=t("low_confidence", lang) if ans.confidence == "low" else None,
+            disclaimer=t("disclaimer", lang),
+            sources=[
+                SourceOut(
+                    provision_id=i.provision_id,
+                    document_id=i.document_id,
+                    title=i.title_ko,
+                    path=i.path,
+                    retrieved_by=i.source,
+                )
+                for i in context_by_id.values()
+            ],
+            search_queries=rq.queries_ko,
+            number_checks=[NumberCheckOut(**c.as_dict()) for c in number_checks],
+            analysis_id=analysis.id if analysis else None,
+        )
+        _apply_version_notice(payload)
         await _finish(session, req, analysis, payload, usage)
         yield {"event": "answer", "data": payload.model_dump(mode="json")}
-        return
-
-    # 검증을 통과한 연결만 번호를 정리한다. 사용하지 않은 인용은 목록에서 뺀다.
-    ans.answer, pairs = align_citations(ans.answer, [(c.marker, (c, chk)) for c, chk in zip(ans.citations, checks)])
-    # 재생성 후에도 실패한 인용은 verified=false로 남겨 앱에서 경고를 보이고, 신뢰도를 낮춘다
-    bad = sum(not chk.ok for _, chk in pairs)
-    if bad and bad * 3 > len(pairs):
-        ans.confidence = "low"
-    elif bad and ans.confidence == "high":
-        ans.confidence = "medium"
-
-    # 답변 속 금액·기간·벌점 숫자가 인용·검색된 조문 원문에 있는지 확인하고, 없으면 신뢰도를 한 단계 낮춘다
-    number_checks = check_numbers(ans.answer, _number_sources(ans, infos, items, analysis))
-    missing = [c for c in number_checks if c.status == "not_found"]
-    log.info("number checks verified=%d not_found=%d %s", len(number_checks) - len(missing), len(missing),
-             [c.text for c in missing])
-    if missing:
-        ans.confidence = {"high": "medium", "medium": "low"}.get(ans.confidence, "low")
-
-    context_by_id = {i.provision_id: i for i in items}
-    translations = await translate_texts([c.quote_ko for c, chk in pairs if chk.ok], lang)
-    translated = iter(translations)
-    payload = AnswerPayload(
-        lang=lang,
-        as_of=as_of,
-        answer=ans.answer,
-        citations=[
-            CitationOut(
-                index=n + 1,
-                provision_id=chk.corrected_id or c.provision_id,
-                quote_ko=c.quote_ko,
-                **(next(translated) if chk.ok else Translation(status="not_verified")).citation_fields(),
-                verified=chk.ok,
-                verify_error=chk.reason,
-                version_warning=_version_warning(infos, chk.corrected_id or c.provision_id, c.provision_id),
-            )
-            for n, (c, chk) in enumerate(pairs)
-        ],
-        confidence=ans.confidence,
-        needs_expert=ans.needs_expert or ans.confidence == "low",
-        follow_up_questions=ans.follow_up_questions,
-        notice=t("low_confidence", lang) if ans.confidence == "low" else None,
-        disclaimer=t("disclaimer", lang),
-        sources=[
-            SourceOut(
-                provision_id=i.provision_id,
-                document_id=i.document_id,
-                title=i.title_ko,
-                path=i.path,
-                retrieved_by=i.source,
-            )
-            for i in context_by_id.values()
-        ],
-        search_queries=rq.queries_ko,
-        number_checks=[NumberCheckOut(**c.as_dict()) for c in number_checks],
-        analysis_id=analysis.id if analysis else None,
-    )
-    _apply_version_notice(payload)
-    await _finish(session, req, analysis, payload, usage)
-    yield {"event": "answer", "data": payload.model_dump(mode="json")}
 
 
 def _version_warning(infos: dict[str, ProvisionInfo], *ids: str) -> str | None:

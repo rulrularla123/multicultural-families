@@ -35,7 +35,10 @@ VALID_SQL = text(
     WHERE p.id = ANY(:ids)
       AND (p.effective_from IS NULL OR p.effective_from <= :as_of)
       AND (p.effective_to IS NULL OR p.effective_to > :as_of)
-      AND d.status = 'in_force'
+      AND (d.effective_from IS NULL OR d.effective_from <= :as_of)
+      AND (d.effective_to IS NULL OR d.effective_to > :as_of)
+      AND (d.status = 'in_force'
+           OR (d.status = 'not_yet' AND d.effective_from IS NOT NULL AND d.effective_from <= :as_of))
       AND (:include_samples OR NOT d.is_sample)
     """
 )

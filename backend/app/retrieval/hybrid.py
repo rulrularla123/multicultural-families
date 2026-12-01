@@ -20,7 +20,8 @@ VALID = """
   AND (p.effective_to IS NULL OR p.effective_to > :as_of)
   AND (d.effective_from IS NULL OR d.effective_from <= :as_of)
   AND (d.effective_to IS NULL OR d.effective_to > :as_of)
-  AND d.status = 'in_force'
+  AND (d.status = 'in_force'
+       OR (d.status = 'not_yet' AND d.effective_from IS NOT NULL AND d.effective_from <= :as_of))
   AND (CAST(:domains AS text[]) IS NULL OR c.domains && CAST(:domains AS text[]) OR cardinality(c.domains) = 0)
   AND (:include_samples OR NOT d.is_sample)
   AND (c.lang <> 'vi' OR c.kind = 'azure_translated_summary')

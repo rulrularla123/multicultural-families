@@ -39,10 +39,13 @@ async def chat(
 ):
     """단계 이벤트 없이 최종 답변만 JSON으로 돌려준다."""
     analysis = await _analysis(session, req, cid)
-    async with aclosing(answer_stream(session, req, analysis)) as events:
-        async for ev in events:
-            if ev["event"] == "answer":
-                return ev["data"]
+    try:
+        async with aclosing(answer_stream(session, req, analysis)) as events:
+            async for ev in events:
+                if ev["event"] == "answer":
+                    return ev["data"]
+    except TimeoutError:
+        raise HTTPException(504, "Response timed out. Please try again.") from None
     raise RuntimeError("answer 이벤트가 생성되지 않았습니다")
 
 
@@ -60,6 +63,9 @@ async def chat_stream(
             async with aclosing(answer_stream(session, req, analysis)) as events:
                 async for ev in events:
                     yield f"event: {ev['event']}\ndata: {json.dumps(ev['data'], ensure_ascii=False, default=str)}\n\n"
+        except TimeoutError:
+            log.warning("chat stream 시간 초과")
+            yield 'event: error\ndata: {"message": "timeout"}\n\n'
         except Exception:
             log.exception("chat stream 실패")
             yield 'event: error\ndata: {"message": "internal_error"}\n\n'

@@ -83,7 +83,10 @@ LOOKUP_SQL = text(
            coalesce(dp.full_text_ko, p.full_text_ko) AS jo_full_text,
            ((p.effective_from IS NULL OR p.effective_from <= :as_of)
              AND (p.effective_to IS NULL OR p.effective_to > :as_of)
-             AND d.status = 'in_force') AS valid,
+             AND (d.effective_from IS NULL OR d.effective_from <= :as_of)
+             AND (d.effective_to IS NULL OR d.effective_to > :as_of)
+             AND (d.status = 'in_force'
+                  OR (d.status = 'not_yet' AND d.effective_from IS NOT NULL AND d.effective_from <= :as_of))) AS valid,
            d.version_status, d.version_checked_at
     FROM provisions p
     JOIN legal_documents d ON d.id = p.document_id

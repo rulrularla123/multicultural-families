@@ -22,6 +22,6 @@ if [ "${LLM_FAKE:-false}" != "true" ] && [ -n "${OPENAI_API_KEY:-}" ]; then
   fi
 else
   echo "⚠ OPENAI_API_KEY가 환경변수에 없거나 LLM_FAKE=true라 요약·임베딩을 건너뜀"
-  echo "  가짜 임베딩으로 벡터 검색 경로만 확인하려면: LLM_FAKE=true $PY -m ingest embed"
+  echo "  개발 모드(LLM_FAKE=true)에서는 BM25 키워드 검색으로 동작합니다."
 fi
 echo "✓ 완료"

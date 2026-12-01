@@ -10,22 +10,34 @@ from sqlalchemy import text
 from app.api.v1 import chat, documents, provisions, questions, search
 from app.core.config import get_settings
 from app.core.db import SessionLocal
+from app.services import documents as documents_svc
 from app.services import law_sync
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
+log = logging.getLogger(__name__)
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """서버가 켜져 있는 동안 법령 최신 판 자동 동기화를 돌린다 (LAW_SYNC_INTERVAL_HOURS=0이면 끔)."""
+    """서버 기동 시 미완료 분석 건을 정리하고, 켜져 있는 동안 법령 최신 판 자동 동기화를 돌린다."""
+    try:
+        async with SessionLocal() as session:
+            failed, canceled = await documents_svc.recover_orphaned_analyses(session)
+            if failed or canceled:
+                log.warning("미완료 분석 건 정리: failed=%d, canceled=%d", failed, canceled)
+    except Exception:
+        log.warning("시작 시 미완료 분석 복구 건너뜀 (DB 미연결)")
     task = asyncio.create_task(law_sync.sync_loop()) if settings.law_sync_interval_hours > 0 else None
-    yield
-    if task:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await documents_svc.cancel_running_tasks()
 
 
 app = FastAPI(title="다문화가족 체류 AI 도우미", version="0.1.0", lifespan=lifespan)

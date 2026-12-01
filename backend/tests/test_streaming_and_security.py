@@ -206,7 +206,11 @@ def test_open_questions_client_isolation_and_cascade_delete(demo_dir):
                 json={"message": "체류기간 연장은 언제까지 하나요?", "lang": "ko", "analysis_id": aid},
             )
             assert chat_res.status_code == 200
-            assert chat_res.json()["follow_up_questions"]
+            payload = chat_res.json()
+            assert payload["follow_up_questions"]
+            for c in payload["citations"]:
+                if c["verified"]:
+                    assert c["effective"] is True
 
             a_qs = client.get("/api/v1/questions", headers=h_a, params={"analysis_id": aid}).json()
             assert a_qs

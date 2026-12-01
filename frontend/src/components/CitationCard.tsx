@@ -25,6 +25,11 @@ export default function CitationCard({
         <span className={`badge ${citation.verified ? 'badge--general' : 'badge--caution'}`}>
           {citation.verified ? t('chat.citation.verified') : t('chat.citation.unverified')}
         </span>
+        {citation.effective !== undefined && citation.effective !== null && (
+          <span className={`badge ${citation.effective ? 'badge--general' : 'badge--caution'}`}>
+            {citation.effective ? t('provision.current') : t('provision.notCurrent')}
+          </span>
+        )}
         {citation.version_warning && (
           <span className="badge badge--caution">{t(`version.${citation.version_warning}`)}</span>
         )}

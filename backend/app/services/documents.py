@@ -380,7 +380,7 @@ async def _build_result(
         warning = version_warning(info.version_status, info.version_checked_at)
         warnings.add(warning)
         return {"provision_id": pid, "path": paths.get(pid, pid), "quote_ko": c.quote_ko,
-                "version_warning": warning, **translations[c.quote_ko].citation_fields()}
+                "effective": info.valid, "version_warning": warning, **translations[c.quote_ko].citation_fields()}
 
     warnings: set[str | None] = set()
 

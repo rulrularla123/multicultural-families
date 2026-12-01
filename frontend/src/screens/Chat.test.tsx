@@ -35,10 +35,11 @@ function makeAnswer(): AnswerPayload {
       {
         index: 1,
         provision_id: 'prov-36',
-        quote_ko: '체류지가 변경된 날부터 14일 이내에 신고하여야 한다.',
+        quote_ko: '전입한 날부터 15일 이내에 전입신고를 하여야 한다.',
         quote_translation: '',
         verified: true,
         verify_error: null,
+        effective: true,
         version_warning: null,
       },
     ],
@@ -113,5 +114,6 @@ describe('Chat screen', () => {
     const markerBtn = screen.getByRole('button', { name: '[1]' })
     expect(markerBtn).toHaveClass('citation-ref')
     expect(screen.getByText(/출입국관리법 · 제36조\(체류지 변경신고\)/)).toBeInTheDocument()
+    expect(screen.getByText(t('ko', 'provision.current'))).toBeInTheDocument()
   })
 })

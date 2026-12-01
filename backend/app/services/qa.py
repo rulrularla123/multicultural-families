@@ -203,6 +203,7 @@ async def _answer_stream(
                     **(next(translated) if chk.ok else Translation(status="not_verified")).citation_fields(),
                     verified=chk.ok,
                     verify_error=chk.reason,
+                    effective=_citation_effective(infos, chk.corrected_id or c.provision_id, c.provision_id),
                     version_warning=_version_warning(infos, chk.corrected_id or c.provision_id, c.provision_id),
                 )
                 for n, (c, chk) in enumerate(pairs)
@@ -229,6 +230,11 @@ async def _answer_stream(
         _apply_version_notice(payload)
         await _finish(session, req, analysis, payload, usage)
         yield {"event": "answer", "data": payload.model_dump(mode="json")}
+
+
+def _citation_effective(infos: dict[str, ProvisionInfo], *ids: str) -> bool | None:
+    info = next((infos[i] for i in ids if i in infos), None)
+    return info.valid if info else None
 
 
 def _version_warning(infos: dict[str, ProvisionInfo], *ids: str) -> str | None:

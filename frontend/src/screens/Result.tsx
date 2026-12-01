@@ -2,11 +2,28 @@ import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { useApp } from '../appState'
 import { cancelAnalysis, setChecklistItem } from '../api/documents'
-import type { Analysis, Clause } from '../api/types'
+import type { Analysis, Clause, ClauseCitation } from '../api/types'
 import LegalTranslation from '../components/LegalTranslation'
 import { DevFakeBanner, ErrorBox } from '../components/States'
 
 const CATEGORY_ORDER: Clause['category'][] = ['must_check', 'caution', 'general']
+
+function CitationBadges({ cite, t }: { cite: ClauseCitation; t: (key: string) => string }) {
+  return (
+    <>
+      {cite.effective !== undefined && cite.effective !== null && (
+        <span className={`badge ${cite.effective ? 'badge--general' : 'badge--caution'}`} style={{ marginLeft: 6 }}>
+          {cite.effective ? t('provision.current') : t('provision.notCurrent')}
+        </span>
+      )}
+      {cite.version_warning && (
+        <span className="badge badge--caution" style={{ marginLeft: 6 }}>
+          {t(`version.${cite.version_warning}`)}
+        </span>
+      )}
+    </>
+  )
+}
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -183,12 +200,7 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
                             onClick={() => navigate({ name: 'provision', id: c.provision_id })}
                           >
                             {c.provision_id} <ArrowUpRight size={13} aria-hidden />
-                          {c.version_warning && (
-                            <span className="badge badge--caution" style={{ marginLeft: 6 }}>
-                              {t(`version.${c.version_warning}`)}
-                            </span>
-                          )}
-
+                            <CitationBadges cite={c} t={t} />
                           </button>
                           <p style={{ margin: '4px 0' }}>{c.quote_ko}</p>
                           <LegalTranslation text={c.quote_translation} status={c.translation_status} />
@@ -226,11 +238,7 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
                                 onClick={() => navigate({ name: 'provision', id: cite.provision_id })}
                               >
                                 {cite.path || cite.provision_id} <ArrowUpRight size={13} aria-hidden />
-                                {cite.version_warning && (
-                                  <span className="badge badge--caution" style={{ marginLeft: 6 }}>
-                                    {t(`version.${cite.version_warning}`)}
-                                  </span>
-                                )}
+                                <CitationBadges cite={cite} t={t} />
                               </button>
                               <p style={{ margin: '4px 0' }}>{cite.quote_ko}</p>
                               <LegalTranslation text={cite.quote_translation} status={cite.translation_status} />

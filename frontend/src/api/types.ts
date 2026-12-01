@@ -15,6 +15,7 @@ export interface Citation {
   translation_provider?: string | null
   verified: boolean
   verify_error: string | null
+  effective?: boolean | null
   version_warning?: VersionWarning | null
 }
 
@@ -159,6 +160,7 @@ export interface ClauseCitation {
   quote_ko: string
   provision_id: string
   quote_translation: string
+  effective?: boolean | null
   version_warning?: VersionWarning | null
   translation_status?: TranslationStatus
   translation_provider?: string | null

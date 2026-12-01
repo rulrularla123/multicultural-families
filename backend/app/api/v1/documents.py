@@ -10,25 +10,22 @@ DELETE /api/v1/documents/{id}            삭제
 """
 
 import json
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.deps import require_client_id
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.lang import Lang
+from app.core.rate_limit import rate_limit
 from app.documents.extract import DOCX, MAX_BYTES, MAX_CHARS, MESSAGES, MIN_TEXT_CHARS, PDF
 from app.services import documents as svc
 
 router = APIRouter(prefix="/documents", tags=["documents"])
-
-def client_id(x_client_id: Annotated[str | None, Header()] = None) -> str:
-    cid = (x_client_id or "").strip()
-    if not 8 <= len(cid) <= 64:
-        raise HTTPException(400, "X-Client-Id header is required.")
-    return cid
+_doc_limit = rate_limit("documents", lambda: get_settings().rate_limit_documents_per_min)
 
 
 class Answer(BaseModel):
@@ -66,8 +63,8 @@ class DocumentIn(BaseModel):
     lang: Lang = "vi"
 
 
-@router.post("", status_code=201)
-async def upload(request: Request, cid: str = Depends(client_id), session: AsyncSession = Depends(get_session)):
+@router.post("", status_code=201, dependencies=[Depends(_doc_limit)])
+async def upload(request: Request, cid: str = Depends(require_client_id), session: AsyncSession = Depends(get_session)):
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type != "application/json":
         raise HTTPException(415, "Send extracted document text as JSON.")
@@ -98,21 +95,21 @@ async def upload(request: Request, cid: str = Depends(client_id), session: Async
 
 
 @router.get("")
-async def mine(cid: str = Depends(client_id), session: AsyncSession = Depends(get_session)):
+async def mine(cid: str = Depends(require_client_id), session: AsyncSession = Depends(get_session)):
     return await svc.list_analyses(session, cid)
 
 
 @router.get("/{analysis_id}")
-async def get(analysis_id: str, cid: str = Depends(client_id), session: AsyncSession = Depends(get_session)):
+async def get(analysis_id: str, cid: str = Depends(require_client_id), session: AsyncSession = Depends(get_session)):
     try:
         return await svc.get_analysis(session, cid, analysis_id)
     except svc.AnalysisError as e:
         raise _errors(e) from e
 
 
-@router.post("/{analysis_id}/answers", status_code=202)
+@router.post("/{analysis_id}/answers", status_code=202, dependencies=[Depends(_doc_limit)])
 async def answers(
-    analysis_id: str, body: AnswersIn, cid: str = Depends(client_id), session: AsyncSession = Depends(get_session)
+    analysis_id: str, body: AnswersIn, cid: str = Depends(require_client_id), session: AsyncSession = Depends(get_session)
 ):
     try:
         return await svc.submit_answers(session, cid, analysis_id, [a.model_dump() for a in body.answers])
@@ -124,7 +121,7 @@ async def answers(
 
 @router.post("/{analysis_id}/checklist")
 async def checklist(
-    analysis_id: str, body: ChecklistIn, cid: str = Depends(client_id), session: AsyncSession = Depends(get_session)
+    analysis_id: str, body: ChecklistIn, cid: str = Depends(require_client_id), session: AsyncSession = Depends(get_session)
 ):
     try:
         return await svc.set_checklist(session, cid, analysis_id, body.index, body.done)
@@ -133,7 +130,7 @@ async def checklist(
 
 
 @router.post("/{analysis_id}/cancel")
-async def cancel(analysis_id: str, cid: str = Depends(client_id), session: AsyncSession = Depends(get_session)):
+async def cancel(analysis_id: str, cid: str = Depends(require_client_id), session: AsyncSession = Depends(get_session)):
     try:
         return await svc.cancel_analysis(session, cid, analysis_id)
     except svc.AnalysisError as e:
@@ -141,7 +138,7 @@ async def cancel(analysis_id: str, cid: str = Depends(client_id), session: Async
 
 
 @router.delete("/{analysis_id}", status_code=204)
-async def delete(analysis_id: str, cid: str = Depends(client_id), session: AsyncSession = Depends(get_session)):
+async def delete(analysis_id: str, cid: str = Depends(require_client_id), session: AsyncSession = Depends(get_session)):
     try:
         await svc.delete_analysis(session, cid, analysis_id)
     except svc.AnalysisError as e:

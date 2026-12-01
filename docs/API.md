@@ -9,11 +9,11 @@
 | 항목 | 내용 |
 | --- | --- |
 | 서버 주소 | 로컬 `http://127.0.0.1:8000`. 화면은 `http://localhost:5173` |
-| 익명 ID | 화면이 처음 열릴 때 UUID를 만들어 브라우저에 저장하고, 본인 분석 건 요청에 `X-Client-Id` 헤더로 보낸다(8~64자). 헤더가 없거나 길이가 맞지 않으면 400. 채팅은 `analysis_id`를 보낼 때 헤더가 필요하다 |
+| 익명 ID | 화면이 처음 열릴 때 UUID를 만들어 브라우저에 저장하고, 본인 분석 건·미해결 질문 요청에 `X-Client-Id` 헤더로 보낸다(8~64자). 헤더가 없거나 길이가 맞지 않으면 400. 채팅은 `analysis_id`를 보낼 때 헤더가 필요하며(선택 헤더로 보낼 때도 길이 검증) |
 | 언어 | 요청 본문 또는 쿼리의 `lang`: `vi`(기본) · `ko`. 답변·분석 문구가 이 언어로 나온다. 조문 원문은 항상 한국어 |
 | 응답 형식 | JSON. 질문 스트리밍만 SSE(`text/event-stream`) |
 | 오류 형식 | `{"detail": "사용자에게 보여 줄 문구"}`. 입력 오류(422)는 `{"detail": [{"loc", "msg"}]}` |
-| 상태 코드 | 400 익명 ID 없음, 404 없음(다른 익명 ID의 건 포함), 409 지금 상태에서 할 수 없음, 413 파일이 너무 큼, 415 지원하지 않는 파일, 422 입력 오류, 502 LLM 오류 |
+| 상태 코드 | 400 익명 ID 없음·형식 오류, 403 관리자 권한 필요, 404 없음(다른 익명 ID의 건 포함), 409 지금 상태에서 할 수 없음, 413 파일이 너무 큼, 415 지원하지 않는 파일, 422 입력 오류, 429 요청 횟수 초과, 502 LLM 오류 |
 | 시간 | UTC 오프셋이 붙은 ISO 8601. 화면에서 한국 시각으로 표시 |
 
 ## 1. 질문 답변 (F-01 / US-01)
@@ -40,7 +40,7 @@
 | --- | --- |
 | `GET /api/v1/provisions?id={provision_id}` | `{id, document_id, document_title, doc_type, level, number_label, path, full_text_ko, summary_vi, summary_ko, summary_translation_status, summary_translation_provider, effective, effective_from, effective_to, status, source_url, reviewed, reviewed_by, reviewed_at, law_mst, issued_date, promulgation_no, version_url, official_url, loaded_at, version_status, version_checked_at, version_checked_source, upcoming_effective_from, version_warning}`. `version_url`은 적재한 판의 국가법령정보센터 원문, `official_url`은 지금 시행 중인 판의 해당 조 링크 |
 | `GET /api/v1/provisions/related?id={provision_id}` | `[{provision_id, path, rel, direction, evidence}]`. 수집 관계는 `REFERENCES`(참조)·`GUIDES`(시행령·규칙 → 법률), 방향은 `outgoing`·`incoming` |
-| `GET /api/v1/search?q=...&lang=vi&rewrite=true` (선택: `as_of`) | `{queries_ko, domains, as_of, results: [{provision_id, path, score, source}]}`. 검색 디버그용 |
+| `GET /api/v1/search?q=...&lang=vi&rewrite=true` (선택: `as_of`, `q` 1~1,000자) | `{queries_ko, domains, as_of, results: [{provision_id, path, score, source}]}`. 검색 디버그용 (식별번호 마스킹 후 처리) |
 
 실패: 상세·관련 조회 모두 없는 조문 ID에 404를 반환한다. 존재하지만 연결된 조문이 없으면 관련 조회는 빈 목록을 반환한다.
 
@@ -72,7 +72,15 @@
 - 체크리스트: 422 없는 번호, 409 `review`·`done`이 아님
 - 취소: `uploaded`·`questions`·`analyzing`·`review`에서만 가능. `failed`·`done`·`canceled`는 409
 
-## 4. 상태 확인
+## 4. 미해결 질문·사용량 (운영)
+
+| 요청 | 설명 | 권한 |
+| --- | --- | --- |
+| `GET /api/v1/questions?session_id=&analysis_id=&resolved=&limit=100` | 본인 후속 질문 목록 (최신순) | `X-Client-Id` 필수 (타인 `analysis_id`는 404) |
+| `POST /api/v1/questions/{id}/resolve` | 본인 후속 질문 해결 표시 | `X-Client-Id` 필수 (타인 건 404) |
+| `GET /api/v1/usage/summary?days=7` | 최근 N일 종류별 토큰·비용 추정치 | `X-Admin-Key` 필수 (미설정·불일치 403) |
+
+## 5. 상태 확인
 
 `/health`는 `/api/v1` 접두어 없이 호출한다.
 

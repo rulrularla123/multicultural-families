@@ -44,7 +44,7 @@ async def answer_stream(
     """analysis를 미리 불러 넘기면 그대로 쓰고, 없으면 req.analysis_id로 찾는다 (없는 ID면 무시)."""
     if req.session_id:
         # 같은 세션에 새 메시지가 왔으면 사용자가 앞선 후속 질문에 답한 것으로 본다
-        await resolve_session_questions(session, req.session_id)
+        await resolve_session_questions(session, req.session_id, client_id=req.client_id)
     if analysis is None and req.analysis_id:
         analysis = await load_analysis_context(session, req.analysis_id, req.client_id)
         if analysis is None:
@@ -254,7 +254,7 @@ async def _finish(
     if questions and (req.session_id or analysis):
         await store_open_questions(
             session, questions, session_id=req.session_id, analysis_id=analysis.id if analysis else None,
-            source="analysis" if analysis else "chat",
+            source="analysis" if analysis else "chat", client_id=req.client_id,
         )
 
 
@@ -455,15 +455,25 @@ async def load_analysis_context(
 
 
 async def store_open_questions(
-    session: AsyncSession, questions: list[str], *, session_id: str | None, analysis_id: UUID | None, source: str
+    session: AsyncSession,
+    questions: list[str],
+    *,
+    session_id: str | None,
+    analysis_id: UUID | None,
+    source: str,
+    client_id: str | None = None,
 ) -> None:
     try:
         await session.execute(
             text(
-                "INSERT INTO open_questions (session_id, analysis_id, source, question) "
-                "VALUES (:sid, :aid, :source, :q)"
+                "INSERT INTO open_questions (client_id, session_id, analysis_id, source, question) "
+                "VALUES (:cid, :sid, :aid, :source, :q)"
             ),
-            [{"sid": session_id, "aid": analysis_id, "source": source, "q": q} for q in questions if q.strip()],
+            [
+                {"cid": client_id, "sid": session_id, "aid": analysis_id, "source": source, "q": q}
+                for q in questions
+                if q.strip()
+            ],
         )
         await session.commit()
     except Exception:
@@ -471,15 +481,23 @@ async def store_open_questions(
         await session.rollback()
 
 
-async def resolve_session_questions(session: AsyncSession, session_id: str) -> None:
+async def resolve_session_questions(
+    session: AsyncSession, session_id: str, *, client_id: str | None = None
+) -> None:
     try:
-        await session.execute(
-            text(
+        if client_id:
+            sql = (
                 "UPDATE open_questions SET resolved = true, resolved_at = now() "
-                "WHERE session_id = :sid AND NOT resolved"
-            ),
-            {"sid": session_id},
-        )
+                "WHERE session_id = :sid AND client_id = :cid AND NOT resolved"
+            )
+            params: dict = {"sid": session_id, "cid": client_id}
+        else:
+            sql = (
+                "UPDATE open_questions SET resolved = true, resolved_at = now() "
+                "WHERE session_id = :sid AND client_id IS NULL AND NOT resolved"
+            )
+            params = {"sid": session_id}
+        await session.execute(text(sql), params)
         await session.commit()
     except Exception:
         log.exception("open_questions 해결 처리 실패")

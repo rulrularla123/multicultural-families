@@ -10,7 +10,7 @@ from app.translation import TranslationStatus
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str
+    content: str = Field(min_length=1, max_length=4000)
 
 
 class ChatRequest(BaseModel):

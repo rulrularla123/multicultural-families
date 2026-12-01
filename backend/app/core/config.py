@@ -54,6 +54,14 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
+    # 분당 요청 제한 (0 이하이면 끔). 공개 데모 시 OpenAI/Azure 과다 호출 방지
+    rate_limit_chat_per_min: int = 30
+    rate_limit_documents_per_min: int = 10
+    rate_limit_search_per_min: int = 60
+
+    # 운영/사용량 조회용 관리자 키 (/api/v1/usage/summary). 비어 있으면 403으로 막는다
+    admin_api_key: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

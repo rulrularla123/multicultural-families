@@ -235,7 +235,7 @@ async def parse_stream(
     field: str = "answer",
     effort: str | None = None,
 ) -> T:
-    """parse()와 같지만, 생성되는 동안 field 문자열을 on_text(현재까지 텍스트)로 넘긴다."""
+    """parse()와 같지만, 생성되는 동안 field 문자열의 새로 추가된 조각을 on_text(delta)로 넘긴다."""
     if f := _fake():
         result = await f.parse(output_type, instructions, messages)
         await on_text(getattr(result, field, ""))
@@ -253,9 +253,13 @@ async def parse_stream(
             if event.type == "response.output_text.delta":
                 buf += event.delta
                 text = partial_json_string(buf, field)
-                if text and len(text) - len(last) >= 12:  # 너무 잘게 보내지 않는다
+                if text and text.startswith(last) and len(text) - len(last) >= 12:  # 너무 잘게 보내지 않는다
+                    delta = text[len(last) :]
                     last = text
-                    await on_text(text)
+                    await on_text(delta)
+        tail = partial_json_string(buf, field)
+        if tail and tail.startswith(last) and len(tail) > len(last):
+            await on_text(tail[len(last) :])
         final = await stream.get_final_response()
     _record(s.openai_chat_model, final.usage)
     if final.output_parsed is None:

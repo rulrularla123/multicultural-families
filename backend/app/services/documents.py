@@ -135,8 +135,10 @@ async def list_analyses(session: AsyncSession, client_id: str, limit: int = 30) 
 
 async def delete_analysis(session: AsyncSession, client_id: str, analysis_id: str) -> None:
     await _row(session, client_id, analysis_id)
+    aid = uuid.UUID(str(analysis_id))
+    await session.execute(text("DELETE FROM open_questions WHERE analysis_id = :id"), {"id": aid})
     await session.execute(text("DELETE FROM analyses WHERE id = :id AND client_id = :cid"),
-                          {"id": uuid.UUID(str(analysis_id)), "cid": client_id})
+                          {"id": aid, "cid": client_id})
     await session.commit()
 
 

@@ -31,5 +31,5 @@
 | `backend/ingest/` | 법령 수집·파싱·관계 추출·적재 명령 |
 | `backend/alembic/` | 마이그레이션 |
 | `backend/tests/` | 서버 테스트 |
-| `backend/data/demo/` | 시연용 서류 (가상 문서) |
+| `backend/data/demo/` | 시연용 가상 서류 |
 | `frontend/src/` | React 화면 (`api/`, `screens/`, `components/`, `documents/`, `i18n.ts`) |

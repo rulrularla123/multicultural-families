@@ -11,6 +11,12 @@ const CATEGORY_ORDER: Clause['category'][] = ['must_check', 'caution', 'general'
 function CitationBadges({ cite, t }: { cite: ClauseCitation; t: (key: string) => string }) {
   return (
     <>
+      <span
+        className={`badge ${cite.verified !== false ? 'badge--general' : 'badge--caution'}`}
+        style={{ marginLeft: 6 }}
+      >
+        {cite.verified !== false ? t('chat.citation.verified') : t('chat.citation.unverified')}
+      </span>
       {cite.effective !== undefined && cite.effective !== null && (
         <span className={`badge ${cite.effective ? 'badge--general' : 'badge--caution'}`} style={{ marginLeft: 6 }}>
           {cite.effective ? t('provision.current') : t('provision.notCurrent')}

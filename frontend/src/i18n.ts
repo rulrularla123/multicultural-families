@@ -1,7 +1,5 @@
 import type { Lang } from './api/types'
 
-export const APP_NAME = '다문화가족 체류 AI 도우미'
-export const APP_NAME_VI = 'Trợ lý AI cư trú cho gia đình đa văn hóa'
 export const HOTLINE = '1345'
 
 type Dict = Record<string, string>

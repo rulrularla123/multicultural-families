@@ -26,7 +26,7 @@
 | 동기 버전 | `POST /api/v1/chat` 같은 입력, 응답 `AnswerPayload`(아래 필드) (테스트·디버그용) |
 | 실패 | 422 입력 형식·길이 오류·공백만 있는 질문. 서류 후속 질문은 헤더 없음 400, 본인 건 아님 404. 스트림 시작 뒤 오류는 HTTP 상태 대신 SSE `error`로 전달 |
 
-근거 항목에는 `version_warning`(`outdated`·`unchecked`·`null`)도 붙는다. `outdated`는 인용한 법령보다 새로운 판이 이미 시행 중이라는 뜻으로, `needs_expert=true`와 상담 안내 `notice`를 붙인다. `unchecked`는 최신 판 확인을 못 했거나 확인한 지 `LAW_VERSION_MAX_AGE_DAYS`(기본 7일)가 지났다는 뜻으로, 공식 원문 대조 안내 `notice`를 붙인다. 서류 분석 결과의 인용(`result.clauses[].citations`, `result.cautions[].citations`)도 `effective`와 `version_warning` 필드 및 같은 안내를 쓴다.
+근거 항목에는 `version_warning`(`outdated`·`unchecked`·`null`)도 붙는다. `outdated`는 인용한 법령보다 새로운 판이 이미 시행 중이라는 뜻으로, `needs_expert=true`와 상담 안내 `notice`를 붙인다. `unchecked`는 최신 판 확인을 못 했거나 확인한 지 `LAW_VERSION_MAX_AGE_DAYS`(기본 7일)가 지났다는 뜻으로, 공식 원문 대조 안내 `notice`를 붙인다. 서류 분석 결과의 인용(`result.clauses[].citations`, `result.cautions[].citations`)도 `verified`, `verify_error`, `effective`, `version_warning`과 번역 필드 및 같은 안내를 쓴다.
 
 `AnswerPayload`: `{kind, lang, as_of, answer, citations, confidence, needs_expert, follow_up_questions, notice, disclaimer, sources, search_queries, number_checks, analysis_id, usage}`. `confidence`는 `high`·`medium`·`low`이며, `sources`는 `{provision_id, document_id, title, path, retrieved_by}` 목록이다. `number_checks`에 숫자 검증 결과가 포함된다.
 
@@ -76,9 +76,9 @@
 
 | 요청 | 설명 | 권한 |
 | --- | --- | --- |
-| `GET /api/v1/questions?session_id=&analysis_id=&resolved=&limit=100` | 본인 후속 질문 목록 (최신순) | `X-Client-Id` 필수 (타인 `analysis_id`는 404) |
+| `GET /api/v1/questions?session_id=&analysis_id=&resolved=&limit=100` (`limit` 1~500, 기본 100) | 본인 후속 질문 목록 (최신순) | `X-Client-Id` 필수 (타인 `analysis_id`는 404) |
 | `POST /api/v1/questions/{id}/resolve` | 본인 후속 질문 해결 표시 | `X-Client-Id` 필수 (타인 건 404) |
-| `GET /api/v1/usage/summary?days=7` | 최근 N일 종류별 토큰·비용 추정치 | `X-Admin-Key` 필수 (미설정·불일치 403) |
+| `GET /api/v1/usage/summary?days=7` (`days` 1~90, 기본 7) | 최근 N일 종류별 토큰·비용 추정치 | `X-Admin-Key` 필수 (미설정·불일치 403) |
 
 ## 5. 상태 확인
 

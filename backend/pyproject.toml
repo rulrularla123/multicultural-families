@@ -1,7 +1,7 @@
 [project]
 name = "multicultural-stay-ai-backend"
 version = "0.1.0"
-description = "다문화가족 체류 AI 도우미 백엔드 (FastAPI, 한국 출입국·체류 법령 RAG / GraphRAG)"
+description = "모아봄 (다문화가족 체류 AI 도우미) 백엔드 (FastAPI, 한국 출입국·체류 법령 RAG / GraphRAG)"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",

@@ -93,5 +93,5 @@
 
 | 데이터 | 용도 |
 | --- | --- |
-| 샘플 법령 2건 (`is_sample=true`) | 테스트. 검색에서 빠진다 |
+| 샘플 법령 (`is_sample=true`) | 현재 저장소에 없다. `backend/data/laws/` 아래 `_`로 시작하는 폴더를 두고 `python -m ingest load --samples`로 적재하면 샘플로 표시되고 검색에서 빠진다 (`ingest/loader.py`) |
 | 시연용 서류 1건 (`backend/data/demo/demo-extension-supplement-notice.docx`) | 데모 때 직접 업로드. 가상 문서이며 마스킹 시연용 가짜 번호만 들어 있다. 사이트에서 기본 제공하는 샘플은 없다 |

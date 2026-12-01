@@ -40,7 +40,7 @@ async def lifespan(_: FastAPI):
         await documents_svc.cancel_running_tasks()
 
 
-app = FastAPI(title="모아봄 · 다문화가족 체류 AI 도우미", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="모아봄 (다문화가족 체류 AI 도우미)", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

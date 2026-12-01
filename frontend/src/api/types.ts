@@ -159,6 +159,9 @@ export interface ClauseCitation {
   quote_ko: string
   provision_id: string
   quote_translation: string
+  // 이전 분석 건에는 없다. 그때는 검증된 인용만 저장했으므로 값이 없으면 검증된 것으로 본다.
+  verified?: boolean
+  verify_error?: string | null
   version_warning?: VersionWarning | null
   translation_status?: TranslationStatus
   translation_provider?: string | null

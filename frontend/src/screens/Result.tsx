@@ -132,6 +132,12 @@ export default function Result({ analysis, onChanged }: { analysis: Analysis; on
                             onClick={() => navigate({ name: 'provision', id: c.provision_id })}
                           >
                             {c.provision_id} <ArrowUpRight size={13} aria-hidden />
+                          <span
+                            className={`badge ${c.verified !== false ? 'badge--general' : 'badge--caution'}`}
+                            style={{ marginLeft: 6 }}
+                          >
+                            {c.verified !== false ? t('chat.citation.verified') : t('chat.citation.unverified')}
+                          </span>
                           {c.version_warning && (
                             <span className="badge badge--caution" style={{ marginLeft: 6 }}>
                               {t(`version.${c.version_warning}`)}

@@ -28,7 +28,7 @@ from app.documents.segment import Segment, segment_document
 from app.generation.answer import Citation
 from app.generation.verify import check_citation, lookup, quote_in_text
 from app.retrieval.pipeline import retrieve
-from app.translation import translate_texts
+from app.translation import Translation, translate_texts
 
 log = logging.getLogger(__name__)
 STAGES = ["extracted", "searching", "analyzing", "verifying"]
@@ -70,7 +70,7 @@ def _result_view(result: dict | None) -> dict | None:
     for key in ("clauses", "cautions"):
         out[key] = [
             item | {"citations": [
-                c if c.get("translation_status") in ("translated", "original", "development") else
+                c if c.get("translation_status") in ("translated", "original", "development", "not_verified") else
                 c | {"quote_translation": "", "translation_status": "unavailable", "translation_provider": None}
                 for c in item.get("citations", [])
             ]}
@@ -354,16 +354,17 @@ async def _build_result(
     ))
     translations = dict(zip(valid_quotes, await translate_texts(valid_quotes, lang), strict=True))
 
-    def cite(c: Citation) -> dict | None:
+    def cite(c: Citation) -> dict:
+        # 재생성 후에도 검증에 실패한 인용은 빼지 않고 verified=false("원문 확인 필요")로 보여 준다 (질문 답변과 같은 필드)
         chk = check_citation(c.provision_id, c.quote_ko, infos.get(c.provision_id))
-        if not chk.ok:
-            return None  # 재생성 후에도 검증에 실패한 인용은 보여주지 않는다
         pid = chk.corrected_id or c.provision_id
-        info = infos[c.provision_id]
-        warning = version_warning(info.version_status, info.version_checked_at)
+        info = infos.get(c.provision_id)
+        warning = version_warning(info.version_status, info.version_checked_at) if info else None
         warnings.add(warning)
+        translation = translations[c.quote_ko] if chk.ok else Translation(status="not_verified")
         return {"provision_id": pid, "path": paths.get(pid, pid), "quote_ko": c.quote_ko,
-                "version_warning": warning, **translations[c.quote_ko].citation_fields()}
+                "verified": chk.ok, "verify_error": chk.reason,
+                "version_warning": warning, **translation.citation_fields()}
 
     warnings: set[str | None] = set()
 
@@ -385,7 +386,7 @@ async def _build_result(
             "highlights": [h for h in f.highlights if h.strip() and quote_in_text(h, seg.text)],
             "text": seg.text,
             "pages": seg.pages,
-            "citations": [x for x in map(cite, f.citations) if x],
+            "citations": [cite(x) for x in f.citations],
         })
     for seg in segments:  # 모델이 언급하지 않은 조항은 일반 조항으로 둔다
         if seg.id not in seen:
@@ -398,13 +399,13 @@ async def _build_result(
     counts = {k: sum(c["category"] == k for c in clauses) for k in ("must_check", "caution", "general")}
     # 꼭 확인할 조항 대부분에 검증된 근거가 없으면 신뢰도를 낮춘다
     must = [c for c in clauses if c["category"] == "must_check"]
-    uncited = sum(not c["citations"] for c in must)
+    uncited = sum(not any(x["verified"] for x in c["citations"]) for c in must)
     confidence = "low" if unverified_citations or (must and uncited * 2 > len(must)) else a.confidence
     cautions = [
         {"title": c.title, "detail": c.explanation_detail, "explanation": c.explanation_detail,
          "explanation_simple": c.explanation_simple, "explanation_detail": c.explanation_detail, "kind": c.kind,
          "clause_ids": [x for x in c.clause_ids if x in seg_by_id],
-         "citations": [x for x in map(cite, c.citations) if x]}
+         "citations": [cite(x) for x in c.citations]}
         for c in a.cautions
     ]
     # 근거 법령보다 새 판이 시행 중이면 상담 안내, 최신 판 확인을 못 했으면 공식 원문 대조 안내

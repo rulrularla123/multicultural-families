@@ -30,25 +30,45 @@ function parseInline(line: string): InlineToken[] {
   return tokens
 }
 
+function renderTextWithCites(
+  text: string,
+  keyPrefix: string,
+  onCiteClick?: (n: number) => void,
+): ReactNode[] {
+  const nodes: ReactNode[] = []
+  const re = /\[([1-9][0-9]*)\]/g
+  let last = 0
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) nodes.push(text.slice(last, m.index))
+    const idx = Number(m[1])
+    nodes.push(
+      onCiteClick ? (
+        <button
+          key={`${keyPrefix}-c-${m.index}`}
+          type="button"
+          className="citation-ref"
+          onClick={() => onCiteClick(idx)}
+        >
+          [{idx}]
+        </button>
+      ) : (
+        `[${idx}]`
+      ),
+    )
+    last = m.index + m[0].length
+  }
+  if (last < text.length) nodes.push(text.slice(last))
+  return nodes
+}
+
 function renderInline(line: string, onCiteClick?: (n: number) => void): ReactNode[] {
   return parseInline(line).map((tok, i) => {
     switch (tok.type) {
       case 'bold':
-        return <strong key={i}>{tok.value}</strong>
+        return <strong key={i}>{renderTextWithCites(tok.value, `b${i}`, onCiteClick)}</strong>
       case 'cite':
-        if (onCiteClick) {
-          return (
-            <button
-              key={i}
-              type="button"
-              className="citation-ref"
-              onClick={() => onCiteClick(tok.index)}
-            >
-              [{tok.index}]
-            </button>
-          )
-        }
-        return `[${tok.index}]`
+        return renderTextWithCites(`[${tok.index}]`, `c${i}`, onCiteClick)
       default:
         return tok.value
     }

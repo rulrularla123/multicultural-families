@@ -1,19 +1,110 @@
 {
-  "_note": "형식 예시다. 아래 2개는 도구가 도는지 확인하려는 질문일 뿐 평가 사례가 아니다. 중간 미팅에서 받은 클라이언트 사례(F-6 자주 받는 질문·오해하기 쉬운 상황)로 교체해 cases.json으로 저장한다. expected_provisions는 사람이 원문을 직접 확인한 조문 ID만 적는다(모르면 빈 목록).",
+  "_note": "F-6 결혼이민자 자주 묻는 질문 기준 사례 초안이다. expected_provisions는 사람이 원문을 직접 확인한 조문 ID만 적고, 실제 품질 측정 전에는 모를 경우 빈 목록을 유지한다.",
   "cases": [
     {
-      "id": "example-01",
+      "id": "f6-01-extension-deadline-vi",
       "lang": "vi",
-      "message": "Tôi cần xin gia hạn thời gian lưu trú khi nào?",
+      "message": "Tôi giữ visa F-6 sắp hết hạn thì có thể nộp hồ sơ xin gia hạn thời gian lưu trú trước bao lâu?",
       "expected_provisions": [],
-      "source": "형식 예시 (교체 필요)"
+      "source": "F-6 체류기간 연장 신청 기한 (출입국관리법 제25조·시행규칙)"
     },
     {
-      "id": "example-02",
+      "id": "f6-02-address-change-ko",
       "lang": "ko",
-      "message": "체류지를 옮기면 신고해야 하나요?",
+      "message": "결혼이민 비자(F-6)로 이사를 했는데 체류지 변경 신고는 며칠 이내에 어디에 해야 하나요?",
       "expected_provisions": [],
-      "source": "형식 예시 (교체 필요)"
+      "source": "F-6 체류지 변경 신고 기한 14일 (출입국관리법 제36조)"
+    },
+    {
+      "id": "f6-03-income-requirement-vi",
+      "lang": "vi",
+      "message": "Khi mời vợ hoặc chồng từ Việt Nam sang theo visa F-6-1, người bảo lãnh Hàn Quốc cần đáp ứng điều kiện thu nhập và giao tiếp như thế nào?",
+      "expected_provisions": [],
+      "source": "F-6-1 결혼이민 사증 발급 소득·언어 요건 (출입국관리법 시행규칙 제9조의5)"
+    },
+    {
+      "id": "f6-04-divorce-fault-ko",
+      "lang": "ko",
+      "message": "한국인 배우자의 귀책사유로 이혼하게 되었는데 F-6 체류자격을 계속 연장할 수 있나요?",
+      "expected_provisions": [],
+      "source": "F-6-3 혼인단절·귀책사유 체류 연장 (출입국관리법 시행령 별표)"
+    },
+    {
+      "id": "f6-05-child-custody-vi",
+      "lang": "vi",
+      "message": "Sau khi ly hôn, tôi đang trực tiếp nuôi con có quốc tịch Hàn Quốc thì có tiếp tục gia hạn được visa F-6 không?",
+      "expected_provisions": [],
+      "source": "F-6-2 미성년 자녀 양육 체류 연장 (출입국관리법 시행령 별표)"
+    },
+    {
+      "id": "f6-06-domestic-violence-ko",
+      "lang": "ko",
+      "message": "가정폭력으로 쉼터에 보호 중인데 곧 F-6 체류기간이 만료됩니다. 연장이나 구제 절차가 있나요?",
+      "expected_provisions": [],
+      "source": "가정폭력 피해 외국인 체류기간 연장 특례 (출입국관리법 제25조의2)"
+    },
+    {
+      "id": "f6-07-work-eligibility-vi",
+      "lang": "vi",
+      "message": "Tôi đang có visa kết hôn F-6 thì có được đi làm toàn thời gian hoặc kinh doanh tự do mà không cần xin phép riêng không?",
+      "expected_provisions": [],
+      "source": "F-6 취업활동 제한 제외 여부 (출입국관리법 시행령 제23조)"
+    },
+    {
+      "id": "f6-08-f5-permanent-ko",
+      "lang": "ko",
+      "message": "결혼이민(F-6)으로 한국에 몇 년 이상 거주하면 영주권(F-5)을 신청할 수 있고 어떤 서류가 필요한가요?",
+      "expected_provisions": [],
+      "source": "F-6→F-5 영주자격 전환 요건 (출입국관리법 제10조의2·시행령)"
+    },
+    {
+      "id": "f6-09-naturalization-vi",
+      "lang": "vi",
+      "message": "Kết hôn với người Hàn Quốc thì cần cư trú bao lâu để xin nhập quốc tịch đơn giản và có cần thi KIIP không?",
+      "expected_provisions": [],
+      "source": "혼인 간이귀화 거주 기간·요건 (국적법 제6조)"
+    },
+    {
+      "id": "f6-10-passport-change-ko",
+      "lang": "ko",
+      "message": "외국인등록증을 가지고 있는데 여권을 새로 발급받았습니다. 여권 변경 신고도 기한 내에 해야 하나요?",
+      "expected_provisions": [],
+      "source": "외국인등록사항 변경 신고 (출입국관리법 제35조)"
+    },
+    {
+      "id": "f6-11-reentry-vi",
+      "lang": "vi",
+      "message": "Người có visa F-6 về Việt Nam khoảng 6 tháng rồi quay lại Hàn Quốc thì có cần xin giấy phép tái nhập cảnh không?",
+      "expected_provisions": [],
+      "source": "등록외국인 재입국허가 면제 기간 (출입국관리법 제30조·시행규칙)"
+    },
+    {
+      "id": "f6-12-overstay-penalty-ko",
+      "lang": "ko",
+      "message": "F-6 체류기간 연장 날짜를 며칠 지나서 신청하면 범칙금이 나오나요? 강제퇴거 대상이 되나요?",
+      "expected_provisions": [],
+      "source": "체류기간 도과 범칙금 및 연장 심사 (출입국관리법 제25조·제94조·제102조)"
+    },
+    {
+      "id": "f6-13-invite-parents-vi",
+      "lang": "vi",
+      "message": "Tôi mang visa F-6 và sắp sinh con tại Hàn Quốc, có thể mời bố mẹ từ Việt Nam sang chăm sóc theo diện F-1-5 không?",
+      "expected_provisions": [],
+      "source": "결혼이민자 부모 초청 F-1-5 체류자격 안내"
+    },
+    {
+      "id": "f6-14-arc-reissue-ko",
+      "lang": "ko",
+      "message": "외국인등록증을 분실했는데 재발급 신청은 며칠 안에 해야 하고 준비물은 무엇인가요?",
+      "expected_provisions": [],
+      "source": "외국인등록증 분실 재발급 (출입국관리법 제33조·시행규칙)"
+    },
+    {
+      "id": "f6-15-status-change-vi",
+      "lang": "vi",
+      "message": "Tôi đang giữ visa E-9 hoặc D-2 và kết hôn với công dân Hàn Quốc, có thể chuyển sang visa F-6 ngay tại Hàn Quốc không?",
+      "expected_provisions": [],
+      "source": "체류자격 변경 허가 F-6 전환 (출입국관리법 제24조·시행령)"
     }
   ]
 }

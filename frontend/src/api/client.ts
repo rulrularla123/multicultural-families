@@ -1,7 +1,7 @@
 // API.md 공통 규칙: 서버 주소 http://127.0.0.1:8000, 모든 요청에 X-Client-Id 헤더.
 import type { AnswerPayload, ChatMessage, Lang, StageEvent } from './types'
 
-const BASE = 'http://127.0.0.1:8000/api/v1'
+const BASE = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/+$/, '')
 
 function clientId(): string {
   try {

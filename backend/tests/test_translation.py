@@ -209,8 +209,10 @@ def test_document_analysis_translates_valid_quotes_and_deduplicates_cautions(mon
         session, intake, analysis, [Segment("C1", "title", "개인 서류 본문")], [], "vi", date.today()
     ))
     assert sent == [QUOTE]
-    assert len(result["clauses"][0]["citations"]) == 1
-    assert result["clauses"][0]["citations"][0]["quote_translation"] == VI
+    valid, invalid = result["clauses"][0]["citations"]  # 실패한 인용은 "원문 확인 필요"로 남긴다 (CLAUDE.md 도메인 핵심)
+    assert valid["verified"] is True and valid["quote_translation"] == VI
+    assert invalid["verified"] is False and invalid["quote_translation"] == ""
+    assert invalid["translation_status"] == "not_verified"
     assert result["cautions"][0]["citations"][0]["translation_provider"] == "azure_translator"
 
 

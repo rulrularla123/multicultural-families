@@ -80,7 +80,7 @@ def run(url: str, shots: Path) -> dict:
         for card in page.locator(".question-card").all():
             card.locator(".option-pill").first.click()
         page.get_by_role("button", name="분석 시작").click()
-        page.get_by_text("준비 체크리스트").first.wait_for(timeout=90000)
+        page.get_by_text("준비 체크리스트").first.wait_for(timeout=200000)  # 분석 제한 180초 + 여유
         page.wait_for_timeout(1000)
         body = page.locator("body").inner_text()
         facts["US-04 결과 화면 구성"] = {k: k in body for k in ("한 줄 요약", "조항별 설명", "주의할 점", "준비 체크리스트")}

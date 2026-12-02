@@ -117,10 +117,10 @@ TEST_DB=1 .venv/bin/python -m pytest -q
 | 제한 | 지금 상태 | 근거 |
 | --- | --- | --- |
 | 실제 모델 품질·시간 | 배포 주소에서 질문 1건·가상 서류 분석 1건만 실제 AI로 확인했다. 서류 분석은 약 115초 걸렸고 그중 AI 분석 단계가 약 87초였다. 그래서 분석 시간 제한을 90초에서 180초로 늘렸다(2026-12-02). 배포 주소에는 다시 배포하거나 서버 환경변수 `ANALYSIS_TIMEOUT_SECONDS=180`을 넣어야 반영된다. 답변 정확도·번역 품질은 평가셋으로 재지 않았다 | [배포 점검](decisions/deploy-readiness-2026-12-02.md) 2절 |
-| 벡터 검색 | 검증 DB의 임베딩이 0개다. 임베딩은 실제 키로 `ingest summarize`·`embed`를 돌려야 생긴다 | 2절 `/health`, [백엔드 실행 문서](../backend/README.md) |
-| 법령 최신 판 | 최신 판 확인을 실행하지 않아 `laws_unchecked`가 11이다 | 6절 점검 결과 |
+| 벡터 검색·쉬운 요약 | 로컬 검증 DB는 임베딩 0개다. 배포 서버는 임베딩 768개가 있다(2026-12-02 `/health`). 조문별 쉬운 요약은 배포 서버에도 아직 없다 | 2절 `/health`, [배포 점검](decisions/deploy-readiness-2026-12-02.md) 1절 |
+| 법령 최신 판 | 로컬 검증 DB는 최신 판 확인을 실행하지 않아 `laws_unchecked`가 11, 배포 서버는 1이다 | 6절 점검 결과, 배포 `/health` |
 | 개인정보 마스킹 범위 | 외국인등록번호·주민등록번호·여권번호·휴대전화번호 패턴만 가린다. 실명·주소는 가리지 않아 가상 서류만 쓴다 | [PRD 7절](PRD.md#7-상태와-llm의-역할) |
-| 디버그 API 익명 격리 | `/api/v1/questions`·`/api/v1/usage/summary`는 `X-Client-Id`를 확인하지 않는다. 화면은 이 API를 쓰지 않는다 | [API.md 4절](API.md#4-디버그운영용) |
+| 요청 제한 | 공개 데모 비용을 막는 분당 요청 제한이 익명 ID 기준이라 ID를 바꾸면 피할 수 있다. 실제 비용 상한은 OpenAI 계정 사용 한도로 막는다 | `backend/app/core/rate_limit.py`, [배포 점검](decisions/deploy-readiness-2026-12-02.md) 3절 |
 | 서류 형식 | 글자가 있는 PDF·DOCX만 받는다. 스캔·사진 서류(OCR), 실제 서류 처리, 로그인, 체류 허가 판정은 MVP 범위 밖이다 | [mvp-scope.md](decisions/mvp-scope.md) |
-| 화면 | 휴대폰 폭은 확인하지 않았다. 페이지 HTML `lang`은 화면 언어와 관계없이 `ko`다. 서류 분석의 주의점 인용은 화면에 따로 표시하지 않는다 | 6절 점검 결과, `frontend/src/screens/Result.tsx` |
-| 배포 | https://moabom-ten.vercel.app 에 팀원이 Vercel로 배포했다. 배포한 코드는 `main`이 아니라 `fix/large-scale-fixes`(PR 전) 기준으로 보이며, 이 저장소에는 Vercel 설정·배포 기록이 없다 | [배포 점검](decisions/deploy-readiness-2026-12-02.md) 1절 |
+| 화면 | 휴대폰 폭은 확인하지 않았다. 개인 상황 질문의 "분석 시작" 버튼은 답하기 전에도 눌리며, 누르면 빠진 질문을 표시한다 | `backend/scripts/check_ui_flow.py` 결과 |
+| 배포 | https://moabom-ten.vercel.app 에 팀원이 Vercel로 배포했다(2026-12-02). 배포 코드였던 `fix/large-scale-fixes`는 #174로 `main`에 통합됐다. 이 저장소는 Vercel에 연결돼 있지 않아 `main`이 바뀌어도 자동 배포되지 않는다 | [배포 점검](decisions/deploy-readiness-2026-12-02.md) |

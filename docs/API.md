@@ -72,7 +72,19 @@
 - 체크리스트: 422 없는 번호, 409 `review`·`done`이 아님
 - 취소: `uploaded`·`questions`·`analyzing`·`review`에서만 가능. `failed`·`done`·`canceled`는 409
 
-## 4. 상태 확인
+## 4. 디버그·운영용
+
+화면은 쓰지 않는다. 서버에 있는 API를 문서에 맞춰 적은 것이며, 시연 흐름에 포함하지 않는다.
+
+| 요청 | 응답 |
+| --- | --- |
+| `GET /api/v1/questions?session_id=&analysis_id=&resolved=&limit=` (`limit` 1~500, 기본 100) | `[{id, created_at, session_id, analysis_id, source, question, resolved, resolved_at}]` 최신순. 조건이 없으면 전체 |
+| `POST /api/v1/questions/{question_id}/resolve` | 해결 표시한 `OpenQuestion`. 없는 번호는 404 |
+| `GET /api/v1/usage/summary?days=7` (`days` 1~90) | `{since, days, by_kind: [{kind, requests, input_tokens, output_tokens, cost_usd}], total}` LLM 사용량 합계 |
+
+- 이 API들은 `X-Client-Id`를 확인하지 않는다. 2026-12-01 로컬(`LLM_FAKE=true`)에서 다른 익명 ID로는 분석 상세가 404인 건의 추가 확인 질문이 헤더 없이 `analysis_id`로 조회됐고, 분석 건을 삭제한 뒤에도 남았다. 공통 규칙("다른 익명 ID의 건은 404")·US-06 삭제 조건과 다르며, 처리 방법은 팀 확인 사항이다.
+
+## 5. 상태 확인
 
 `/health`는 `/api/v1` 접두어 없이 호출한다.
 

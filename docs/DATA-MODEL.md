@@ -62,6 +62,7 @@
 | | `result` JSONB NULL | 분석 결과 (요약, 조항 분류, 주의점, 다음 행동, 추가 질문, 확신도, 전문가 상담 필요) | F-05 |
 | | `checklist` JSONB NULL | 다음 행동별 체크 여부 `[{index, done}]` | F-06 |
 | | `error` TEXT NULL | 분석 실패 이유 (사용자에게 보여 줄 문구) | F-05 |
+| OpenQuestion (`open_questions`) | `id`, `created_at`, `session_id`, `analysis_id`, `source`(`chat`·`analysis`), `question`, `resolved`, `resolved_at` | 답변·분석이 만든 추가 확인 질문 기록. 화면은 쓰지 않고 `/questions` 디버그 API에서만 본다 | F-01, F-05 |
 | UsageLog (`usage_log`) | `id`, `created_at`, `kind`, `ref`, `model_breakdown`, `input_tokens`, `output_tokens`, `cost_usd` | LLM 사용량 기록 (비용 확인용) | 전체 |
 
 ### 상태값 (`analyses.status`)
@@ -91,5 +92,5 @@
 
 | 데이터 | 용도 |
 | --- | --- |
-| 샘플 법령 2건 (`is_sample=true`) | 테스트. 검색에서 빠진다 |
+| 샘플 법령 (`is_sample=true`) | 현재 저장소에 없다. `backend/data/laws/` 아래 `_`로 시작하는 폴더를 두고 `python -m ingest load --samples`로 적재하면 샘플로 표시되고 검색에서 빠진다 (`ingest/loader.py`) |
 | 시연용 서류 1건 (`backend/data/demo/demo-extension-supplement-notice.docx`) | 데모 때 직접 업로드. 가상 문서이며 마스킹 시연용 가짜 번호만 들어 있다. 사이트에서 기본 제공하는 샘플은 없다 |

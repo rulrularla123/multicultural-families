@@ -188,15 +188,25 @@ def test_us04_format_error_sets_failed_with_message(client, svc, monkeypatch):
     assert body["error"] and body["result"] is None and body["checklist"] is None
 
 
+def test_us04_analysis_time_limit_default_is_180_seconds():
+    """US-04 (실패): 서류 분석 시간 제한 기본값은 backlog 설계값 180초다 (2026-12-02 90초에서 변경)."""
+    from app.core.config import Settings
+
+    assert Settings.model_fields["analysis_timeout_seconds"].default == 180.0
+
+
 @pytest.mark.db
-def test_us04_analysis_over_90_seconds_sets_failed(client, svc, monkeypatch):
-    """US-04 (실패): 분석이 90초를 넘기면 분석 실패가 된다."""
+def test_us04_analysis_over_time_limit_sets_failed(client, svc, monkeypatch):
+    """US-04 (실패): 분석이 시간 제한을 넘기면 분석 실패가 된다. 제한을 2초로 줄여 빠르게 확인한다."""
+    from app.core.config import get_settings
+
     async def hang(*args, **kwargs):
         await asyncio.sleep(3600)
 
+    monkeypatch.setattr(get_settings(), "analysis_timeout_seconds", 2.0)
     monkeypatch.setattr(svc, "run_analysis", hang)
     a = _start(client)
-    body = _wait(client, a["id"], lambda b: b["status"] != "analyzing", timeout=100)
+    body = _wait(client, a["id"], lambda b: b["status"] != "analyzing", timeout=30)
     assert body["status"] == "failed" and body["error"]
 
 

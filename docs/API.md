@@ -72,13 +72,17 @@
 - 체크리스트: 422 없는 번호, 409 `review`·`done`이 아님
 - 취소: `uploaded`·`questions`·`analyzing`·`review`에서만 가능. `failed`·`done`·`canceled`는 409
 
-## 4. 미해결 질문·사용량 (운영)
+## 4. 디버그·운영용
 
-| 요청 | 설명 | 권한 |
+화면은 쓰지 않는다. 운영·확인용 API이며 시연 흐름에 포함하지 않는다.
+
+| 요청 | 설명·응답 | 권한 |
 | --- | --- | --- |
-| `GET /api/v1/questions?session_id=&analysis_id=&resolved=&limit=100` (`limit` 1~500, 기본 100) | 본인 후속 질문 목록 (최신순) | `X-Client-Id` 필수 (타인 `analysis_id`는 404) |
+| `GET /api/v1/questions?session_id=&analysis_id=&resolved=&limit=100` (`limit` 1~500, 기본 100) | 본인 후속 질문 목록 (최신순). `[{id, created_at, session_id, analysis_id, source, question, resolved, resolved_at}]` | `X-Client-Id` 필수 (타인 `analysis_id`는 404) |
 | `POST /api/v1/questions/{id}/resolve` | 본인 후속 질문 해결 표시 | `X-Client-Id` 필수 (타인 건 404) |
-| `GET /api/v1/usage/summary?days=7` (`days` 1~90, 기본 7) | 최근 N일 종류별 토큰·비용 추정치 | `X-Admin-Key` 필수 (미설정·불일치 403) |
+| `GET /api/v1/usage/summary?days=7` (`days` 1~90, 기본 7) | 최근 N일 종류별 토큰·비용 추정치 `{since, days, by_kind, total}` | `X-Admin-Key` 필수 (미설정·불일치 403) |
+
+- 2026-12-01에 이 API가 `X-Client-Id`를 확인하지 않아 다른 익명 ID 분석의 후속 질문이 보이고, 분석 건을 지워도 남는 것을 재현했다. 마이그레이션 `0003_open_questions_isolation`(`open_questions.client_id`, 분석 건 삭제 시 함께 삭제)과 위 권한 확인으로 고쳤다.
 
 ## 5. 상태 확인
 

@@ -15,6 +15,7 @@ export interface Citation {
   translation_provider?: string | null
   verified: boolean
   verify_error: string | null
+  effective?: boolean | null
   version_warning?: VersionWarning | null
 }
 
@@ -162,6 +163,7 @@ export interface ClauseCitation {
   // 이전 분석 건에는 없다. 그때는 검증된 인용만 저장했으므로 값이 없으면 검증된 것으로 본다.
   verified?: boolean
   verify_error?: string | null
+  effective?: boolean | null
   version_warning?: VersionWarning | null
   translation_status?: TranslationStatus
   translation_provider?: string | null
@@ -226,6 +228,8 @@ export interface AnalysisResult {
   open_questions: OpenQuestion[]
   document_claims: InfoItem[]
   not_immigration: boolean
+  number_checks?: NumberCheck[]
+  truncated?: boolean
 }
 
 export interface ChecklistItem {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight, FilePlus2, FolderOpen, House, MessageSquareText, PanelLeft, Phone } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import { listMyAnalyses } from '../api/documents'
 import { HOTLINE } from '../i18n'
 import type { View } from '../nav'
@@ -13,10 +13,10 @@ const NAV: { view: View; key: string; icon: LucideIcon; match: View['name'][]; c
 ]
 
 export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const { lang, setLang, t, view, navigate } = useApp()
+  const { lang, setLang, t, view, navigate, docsVersion } = useApp()
   const [count, setCount] = useState<number | null>(null)
 
-  // 화면이 바뀔 때마다 내 분석 개수를 다시 센다 (업로드·삭제 반영)
+  // 서류 목록이 바뀌면(업로드·취소·삭제 등) 내 분석 개수를 다시 센다
   useEffect(() => {
     let active = true
     listMyAnalyses()
@@ -25,7 +25,7 @@ export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; o
     return () => {
       active = false
     }
-  }, [view])
+  }, [docsVersion])
 
   return (
     <aside className="sidebar">

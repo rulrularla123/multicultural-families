@@ -13,7 +13,7 @@ import {
   MessageSquareText,
   Upload,
 } from 'lucide-react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import { getHealth } from '../api/client'
 import type { Health } from '../api/client'
 import { getAnalysis, listMyAnalyses, setChecklistItem } from '../api/documents'
@@ -34,7 +34,7 @@ const ACTIVE = new Set(['uploaded', 'questions', 'analyzing', 'failed'])
 const SUGGESTED = ['chat.suggested.1', 'chat.suggested.2', 'chat.suggested.3']
 
 export default function Home() {
-  const { t, lang, navigate } = useApp()
+  const { t, lang, navigate, refreshDocuments } = useApp()
   const [items, setItems] = useState<AnalysisListItem[] | null>(null)
   const [todos, setTodos] = useState<Todo[] | null>(null)
   const [health, setHealth] = useState<Health | null>(null)
@@ -83,6 +83,7 @@ export default function Home() {
     setTodos((prev) => prev?.filter((x) => !(x.analysisId === todo.analysisId && x.index === todo.index)) ?? null)
     try {
       await setChecklistItem(todo.analysisId, todo.index, true)
+      refreshDocuments()
     } catch {
       if (items) void loadTodos(items)
     }
@@ -95,7 +96,11 @@ export default function Home() {
   }
 
   const fmtDate = (iso: string) =>
-    new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'ko-KR', { month: '2-digit', day: '2-digit' }).format(new Date(iso))
+    new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'ko-KR', {
+      month: '2-digit',
+      day: '2-digit',
+      timeZone: 'Asia/Seoul',
+    }).format(new Date(iso))
 
   const total = items?.length ?? 0
   const inProgress = items?.filter((a) => ACTIVE.has(a.status)).length ?? 0

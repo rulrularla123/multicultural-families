@@ -7,7 +7,7 @@ const PDF = 'application/pdf'
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 // Keep these number formats in sync with backend/app/common/identity_patterns.py.
-function maskIdentifiers(text: string): string {
+export function maskIdentifiers(text: string): string {
   return text
     .replace(/(?<![0-9])[0-9]{6}\s?-?\s?[1-8][0-9]{6}(?![0-9])/g, '[등록번호 가림]')
     .replace(/(?<![A-Za-z0-9])[A-Za-z]{1,2}[0-9]{7,8}(?![A-Za-z0-9])/g, '[여권번호 가림]')

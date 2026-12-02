@@ -12,7 +12,7 @@ from typing import Literal
 
 # 천 단위 구분자(. 또는 ,)가 있는 수 | 소수점(. 또는 ,)이 있는 수 | 정수
 _NUM = r"\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
-_SCALE = r"억|만|천|million|millions|mln|triệu|trieu|billion|tỷ|tỉ|thousand|nghìn|ngàn|nghin|ngan"
+_SCALE = r"억|천만|백만|십만|만|천|백|million|millions|mln|triệu|trieu|billion|tỷ|tỉ|thousand|nghìn|ngàn|nghin|ngan"
 _UNIT = (
     r"원|KRW|krw|won|₩"
     r"|개월|months?|tháng|thang"
@@ -20,6 +20,13 @@ _UNIT = (
     r"|년|years?|năm"
 )
 _SEP = r"–|—|-|~|to|đến|den|부터|에서"
+_KO_AMOUNT_PART = rf"(?:{_NUM})\s*[억만천백십](?:\s*(?:{_NUM})?\s*[억만천백십])*(?:\s*{_NUM})?"
+_KO_KRW_CLAIM = re.compile(
+    rf"(?<![\w.,/])(?P<a>{_KO_AMOUNT_PART})(?:\s*(?P<ua>원|KRW|won|₩)?\s*(?:{_SEP})\s*(?P<b>{_KO_AMOUNT_PART}))?"
+    r"\s*(?P<u>원|KRW|won|₩)(?![A-Za-z0-9/])",
+    re.I,
+)
+_KO_TERM = re.compile(rf"(?P<num>{_NUM})?\s*(?P<unit>[억만천백십])")
 _CLAIM = re.compile(
     rf"(?<![\w.,/])(?P<a>{_NUM})\s*(?P<sa>{_SCALE})?\s*(?P<ua>{_UNIT})?"
     rf"(?:\s*(?:{_SEP})\s*(?P<b>{_NUM})\s*(?P<sb>{_SCALE})?)?\s*(?P<u>{_UNIT})(?![A-Za-z0-9/])"
@@ -74,13 +81,51 @@ def _scale(raw: str | None) -> float:
     s = unicodedata.normalize("NFC", raw).lower()
     if s == "억":
         return 100_000_000.0
+    if s == "천만":
+        return 10_000_000.0
+    if s == "백만":
+        return 1_000_000.0
+    if s == "십만":
+        return 100_000.0
     if s == "만":
         return 10_000.0
+    if s == "백":
+        return 100.0
     if s.startswith(("mil", "mln", "tri")):
         return 1_000_000.0
     if s.startswith(("bil", "tỷ", "tỉ")):
         return 1_000_000_000.0
     return 1_000.0
+
+
+def _parse_ko_amount(expr: str) -> float:
+    """'3천만', '1억 5천만', '3천500만', '2천' 같은 한국어 복합 금액을 원 단위로 계산한다."""
+    total = 0.0
+    group = 0.0
+    pos = 0
+    for m in _KO_TERM.finditer(expr):
+        gap = expr[pos : m.start()].strip()
+        if gap:
+            group += parse_number(gap)
+        n = parse_number(m.group("num")) if m.group("num") else None
+        unit = m.group("unit")
+        if unit == "억":
+            total += (group + (n if n is not None else (0.0 if group else 1.0))) * 100_000_000.0
+            group = 0.0
+        elif unit == "만":
+            total += (group + (n if n is not None else (0.0 if group else 1.0))) * 10_000.0
+            group = 0.0
+        elif unit == "천":
+            group += (n if n is not None else 1.0) * 1_000.0
+        elif unit == "백":
+            group += (n if n is not None else 1.0) * 100.0
+        else:  # 십
+            group += (n if n is not None else 1.0) * 10.0
+        pos = m.end()
+    tail = expr[pos:].strip()
+    if tail:
+        group += parse_number(tail)
+    return total + group
 
 
 def parse_number(raw: str) -> float:
@@ -94,14 +139,24 @@ def parse_number(raw: str) -> float:
 
 
 def extract_numbers(text: str) -> list[NumberClaim]:
-    """단위가 붙은 숫자 표현을 찾는다. 범위(4–6 million VND)는 값 두 개로, 단위가 다른 쌍은 따로 나눈다."""
+    """단위가 붙은 숫자 표현을 찾는다. 한국어 복합 금액(3천만원 등)과 범위(4–6 million VND)를 처리한다."""
     text = unicodedata.normalize("NFC", text)
-    out: list[NumberClaim] = []
+    hits: list[tuple[int, NumberClaim]] = []
+    ko_spans: list[tuple[int, int]] = []
+    for m in _KO_KRW_CLAIM.finditer(text):
+        vals = [_parse_ko_amount(m["a"])]
+        if m["b"]:
+            vals.append(_parse_ko_amount(m["b"]))
+        hits.append((m.start(), NumberClaim(m.group(0).strip(), vals, "krw")))
+        ko_spans.append((m.start(), m.end()))
+
     for m in _CLAIM.finditer(text):
+        if any(s <= m.start() < e or s < m.end() <= e for s, e in ko_spans):
+            continue
         u = _unit(m["u"])
         a = parse_number(m["a"])
         if not m["b"]:
-            out.append(NumberClaim(m.group(0).strip(), [a * _scale(m["sa"])], u))
+            hits.append((m.start(), NumberClaim(m.group(0).strip(), [a * _scale(m["sa"])], u)))
             continue
         b = parse_number(m["b"]) * _scale(m["sb"])
         # "4–6 million": 뒤 배수를 앞에도 적용. "500,000 to 1 million"처럼 앞이 이미 큰 수면 적용하지 않는다
@@ -109,11 +164,12 @@ def extract_numbers(text: str) -> list[NumberClaim]:
         a *= _scale(sa)
         ua = _unit(m["ua"]) if m["ua"] else u
         if ua != u:  # "4 points and 10 days"처럼 서로 다른 주장이 이어진 경우
-            out.append(NumberClaim(text[m.start("a"):m.end("ua")].strip(), [a], ua))
-            out.append(NumberClaim(text[m.start("b"):m.end("u")].strip(), [b], u))
+            hits.append((m.start("a"), NumberClaim(text[m.start("a"):m.end("ua")].strip(), [a], ua)))
+            hits.append((m.start("b"), NumberClaim(text[m.start("b"):m.end("u")].strip(), [b], u)))
         else:
-            out.append(NumberClaim(m.group(0).strip(), [a, b], u))
-    return out
+            hits.append((m.start(), NumberClaim(m.group(0).strip(), [a, b], u)))
+    hits.sort(key=lambda x: x[0])
+    return [c for _, c in hits]
 
 
 def _bare_numbers(text: str) -> set[float]:

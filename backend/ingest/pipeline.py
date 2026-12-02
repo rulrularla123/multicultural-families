@@ -251,7 +251,11 @@ async def summarize_missing(session: AsyncSession, lang: str = "vi", concurrency
                 """
                 SELECT p.id, p.document_id, p.path, p.full_text_ko, d.domains
                 FROM provisions p JOIN legal_documents d ON d.id = p.document_id
-                WHERE p.level = 'jo' AND p.full_text_ko NOT LIKE '%삭제 <%'
+                WHERE p.level = 'jo'
+                  AND NOT (
+                    p.text_ko LIKE '삭제%'
+                    AND NOT EXISTS (SELECT 1 FROM provisions ch WHERE ch.parent_id = p.id)
+                  )
                   AND (CAST(:docs AS text[]) IS NULL OR p.document_id = ANY(CAST(:docs AS text[])))
                   AND NOT EXISTS (SELECT 1 FROM chunks c
                                   WHERE c.jo_id = p.id AND c.kind = 'summary' AND c.lang = :lang)

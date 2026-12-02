@@ -20,7 +20,7 @@ import httpx
 
 from app.core.config import get_settings
 from ingest.loader import parse_front_matter
-from ingest.sources.legalize_kr import COMMITS, RAW
+from ingest.sources.legalize_kr import COMMITS, RAW, github_headers
 
 log = logging.getLogger("ingest")
 
@@ -110,10 +110,12 @@ def check_legalize_kr(client: httpx.Client, family: str, kind: str, document_id:
         in_force = newest
         if newest and newest.effective_from and newest.effective_from > today:
             in_force = None
-            c = client.get(COMMITS, params={"path": f"kr/{family}/{kind}.md", "per_page": 30})
+            c = client.get(COMMITS, params={"path": f"kr/{family}/{kind}.md", "per_page": 30}, headers=github_headers())
             c.raise_for_status()
             for commit in c.json()[1:]:
-                old = _front_version(client.get(RAW.format(ref=commit["sha"], family=family, kind=kind)).text)
+                rev = client.get(RAW.format(ref=commit["sha"], family=family, kind=kind))
+                rev.raise_for_status()
+                old = _front_version(rev.text)
                 if old and old.effective_from and old.effective_from <= today:
                     in_force = old
                     break

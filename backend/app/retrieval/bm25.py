@@ -25,7 +25,7 @@ ROWS_SQL = text(
     SELECT c.id, c.jo_id, c.provision_id, c.lang, c.tokens, c.content,
            greatest(p.effective_from, d.effective_from) AS eff_from,
            least(coalesce(p.effective_to, d.effective_to), coalesce(d.effective_to, p.effective_to)) AS eff_to,
-           d.status, d.is_sample
+           d.status, d.is_sample, d.effective_from AS doc_from
     FROM chunks c
     JOIN provisions p ON p.id = c.provision_id
     JOIN legal_documents d ON d.id = c.document_id
@@ -44,6 +44,7 @@ class _Doc:
     eff_to: date | None
     status: str
     is_sample: bool
+    doc_from: date | None = None
 
 
 def _terms(lang: str, tokens: str | None, content: str) -> list[str]:
@@ -66,7 +67,10 @@ class BM25Index:
             terms = _terms(r.lang, r.tokens, r.content)
             for term, tf in Counter(terms).items():
                 self.postings[term].append((i, tf))
-            self.docs.append(_Doc(r.jo_id, r.provision_id, len(terms), r.eff_from, r.eff_to, r.status, r.is_sample))
+            self.docs.append(_Doc(
+                r.jo_id, r.provision_id, len(terms), r.eff_from, r.eff_to, r.status, r.is_sample,
+                getattr(r, "doc_from", None),
+            ))
             total += len(terms)
         self.n = len(self.docs)
         self.avgdl = total / self.n if self.n else 1.0
@@ -75,7 +79,10 @@ class BM25Index:
     def _valid(self, d: _Doc, as_of: date, include_samples: bool) -> bool:
         if d.is_sample and not include_samples:
             return False
-        if d.status != "in_force":
+        if d.status == "not_yet":
+            if not d.doc_from or d.doc_from > as_of:
+                return False
+        elif d.status != "in_force":
             return False
         if d.eff_from and d.eff_from > as_of:
             return False

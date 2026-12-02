@@ -11,12 +11,19 @@ from pathlib import Path
 
 import httpx
 
+from app.core.config import get_settings
 from app.core.lang import today_kr
 
 log = logging.getLogger("ingest")
 RAW = "https://raw.githubusercontent.com/legalize-kr/legalize-kr/{ref}/kr/{family}/{kind}.md"
 COMMITS = "https://api.github.com/repos/legalize-kr/legalize-kr/commits"
 _EFFECTIVE = re.compile(r"^시행일자:\s*'?(\d{4}-\d{2}-\d{2})", re.M)
+
+
+def github_headers() -> dict[str, str]:
+    """GITHUB_TOKEN이 설정돼 있으면 GitHub API 요청에 인증 헤더를 붙여 시간당 한도를 늘린다."""
+    token = get_settings().github_token.strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
 
 # 다문화가족 체류(F-6)에 필요한 법령. 폴더 이름은 legalize-kr과 같다 (법령명에서 띄어쓰기 제거)
 DEFAULT_LAWS = ["출입국관리법", "재한외국인처우기본법", "다문화가족지원법", "국적법"]
@@ -33,7 +40,7 @@ def _in_force_version(client: httpx.Client, family: str, kind: str, latest: str,
     eff = _effective(latest)
     if eff is None or eff <= today:
         return latest
-    r = client.get(COMMITS, params={"path": f"kr/{family}/{kind}.md", "per_page": 30})
+    r = client.get(COMMITS, params={"path": f"kr/{family}/{kind}.md", "per_page": 30}, headers=github_headers())
     r.raise_for_status()
     for c in r.json()[1:]:
         revision = client.get(RAW.format(ref=c["sha"], family=family, kind=kind))

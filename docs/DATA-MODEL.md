@@ -62,8 +62,8 @@
 | | `result` JSONB NULL | 분석 결과 (요약, 조항 분류, 주의점, 다음 행동, 추가 질문, 확신도, 전문가 상담 필요) | F-05 |
 | | `checklist` JSONB NULL | 다음 행동별 체크 여부 `[{index, done}]` | F-06 |
 | | `error` TEXT NULL | 분석 실패 이유 (사용자에게 보여 줄 문구) | F-05 |
-| OpenQuestion (`open_questions`) | `id`, `created_at`, `session_id`, `analysis_id`, `source`(`chat`·`analysis`), `question`, `resolved`, `resolved_at` | 답변·분석이 만든 추가 확인 질문 기록. 화면은 쓰지 않고 `/questions` 디버그 API에서만 본다 | F-01, F-05 |
 | UsageLog (`usage_log`) | `id`, `created_at`, `kind`, `ref`, `model_breakdown`, `input_tokens`, `output_tokens`, `cost_usd` | LLM 사용량 기록 (비용 확인용) | 전체 |
+| OpenQuestion (`open_questions`) | `id` INT PK, `created_at` TIMESTAMPTZ, `client_id` TEXT NULL (0003), `session_id` TEXT NULL, `analysis_id` UUID NULL FK `ON DELETE CASCADE` (0003), `source` TEXT (`chat`·`analysis`), `question` TEXT, `resolved` BOOL, `resolved_at` TIMESTAMPTZ NULL | 후속 미해결 질문 추적. 작성자의 익명 ID(`client_id`)로 조회·해결을 격리하고 분석 삭제 시 함께 지워진다 | F-01, F-05, F-07 |
 
 ### 상태값 (`analyses.status`)
 
@@ -78,7 +78,8 @@
 | `canceled` | 취소됨 | 사용자 | `uploaded`·`questions`·`analyzing`·`review`에서 취소. 끝 상태 |
 
 - 분석 결과를 저장할 때 `job_id`가 지금 작업과 같고 상태가 `analyzing`일 때만 저장한다. 취소·재시도 뒤 도착한 결과는 버린다.
-- `done`·`canceled`에서는 분석 시작·재시도가 거절된다(409). 삭제는 언제든 된다.
+- `failed`·`done`·`canceled`에서는 취소할 수 없고(409), `done`·`canceled`에서는 분석 시작·재시도가 거절된다(409). 삭제는 언제든 된다.
+- 서버가 재시작되면 실행 중이던 `analyzing` 건은 `failed`(재시도 안내 문구)로, 미완료 `uploaded` 건은 `canceled`로 자동 복구된다.
 
 ## 3. LLM에 보내지 않는 정보
 

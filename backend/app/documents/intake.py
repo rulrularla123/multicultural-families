@@ -98,6 +98,17 @@ def document_prompt(segments: list[Segment], limit: int = 40_000) -> str:
     return "<document>\n" + "\n\n".join(body) + "\n</document>"
 
 
+def is_truncated(segments: list[Segment], limit: int = 40_000) -> bool:
+    """문서 세그먼트가 프롬프트 길이 한도(기본 40,000자)를 넘어 잘리는지 반환한다."""
+    size = 0
+    for s in segments:
+        block = f"[{s.id}] {s.text}"
+        if size + len(block) > limit:
+            return True
+        size += len(block)
+    return False
+
+
 async def run_intake(segments: list[Segment], filename: str, lang: Lang) -> Intake:
     return await llm.parse(
         Intake,

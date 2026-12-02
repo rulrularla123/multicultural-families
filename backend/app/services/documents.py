@@ -23,9 +23,10 @@ from app.core.lang import Lang, t, today_kr
 from app.core.law_version import version_warning
 from app.documents import facts as fx
 from app.documents.analyze import DocumentAnalysis, run_analysis
-from app.documents.intake import Intake, run_intake
+from app.documents.intake import Intake, is_truncated, run_intake
 from app.documents.segment import Segment, segment_document
 from app.generation.answer import Citation
+from app.generation.numbers import check_numbers
 from app.generation.verify import check_citation, lookup, quote_in_text
 from app.retrieval.pipeline import retrieve
 from app.translation import Translation, translate_texts
@@ -135,8 +136,10 @@ async def list_analyses(session: AsyncSession, client_id: str, limit: int = 30) 
 
 async def delete_analysis(session: AsyncSession, client_id: str, analysis_id: str) -> None:
     await _row(session, client_id, analysis_id)
+    aid = uuid.UUID(str(analysis_id))
+    await session.execute(text("DELETE FROM open_questions WHERE analysis_id = :id"), {"id": aid})
     await session.execute(text("DELETE FROM analyses WHERE id = :id AND client_id = :cid"),
-                          {"id": uuid.UUID(str(analysis_id)), "cid": client_id})
+                          {"id": aid, "cid": client_id})
     await session.commit()
 
 
@@ -161,10 +164,16 @@ async def create_analysis(
     await session.commit()
 
     try:
-        intake = await run_intake(segment_document(masked), filename, lang)
+        with llm.track_usage() as usage:
+            async with asyncio.timeout(get_settings().intake_timeout_seconds):
+                intake = await run_intake(segment_document(masked), filename, lang)
+        await llm.record_usage(session, "analysis", str(analysis_id), usage)
     except Exception as e:
         log.exception("서류 파악 실패 %s", analysis_id)
-        await session.execute(text("DELETE FROM analyses WHERE id = :id"), {"id": analysis_id})
+        await session.execute(
+            text("DELETE FROM analyses WHERE id = :id AND status = 'uploaded'"),
+            {"id": analysis_id},
+        )
         await session.commit()
         raise AnalysisLLMError(t("analysis_failed", lang)) from e
     facts = fx.initial_facts([f.model_dump() for f in intake.facts])
@@ -186,11 +195,17 @@ async def submit_answers(session: AsyncSession, client_id: str, analysis_id: str
         raise AnalysisStateError(f"Cannot start the analysis in status '{r.status}'.")
     if r.status == "failed" and not answers:
         answers = r.answers or []
-    required = [q["id"] for q in (r.intake or {}).get("questions", [])]
+    questions = (r.intake or {}).get("questions", [])
+    required = [q["id"] for q in questions]
     answered = {a["question_id"] for a in answers if a.get("option_id") or (a.get("text") or "").strip()}
     missing = [q for q in required if q not in answered]
     if missing:
         raise MissingAnswers("Please answer all questions — the analysis is tailored to your answers.", missing)
+    options_by_q = {q["id"]: {o["id"] for o in q.get("options", [])} for q in questions}
+    for a in answers:
+        qid, opt = a.get("question_id"), a.get("option_id")
+        if opt and qid in options_by_q and opt not in options_by_q[qid]:
+            raise AnalysisError("Invalid option selected.")
     # 자유 입력 답변도 서류 본문과 같이 저장·LLM 전송 전에 식별번호를 가린다 (이전에 저장된 답변으로 재시도할 때도)
     answers = [{**a, "text": mask(a["text"])[0]} if isinstance(a.get("text"), str) else a for a in answers]
     job_id = uuid.uuid4().hex
@@ -315,8 +330,10 @@ async def _analyze(session: AsyncSession, analysis_id: str, job_id: str) -> dict
                 + "\n".join(failures)
             )
 
-    result = await _build_result(session, intake, analysis, segments, law, lang, as_of,
-                                 unverified_citations=bool(failures))
+    result = await _build_result(
+        session, intake, analysis, segments, law, lang, as_of,
+        unverified_citations=bool(failures), truncated=is_truncated(segments),
+    )
     return result | {"document_claims": claims, "confirmed_facts": confirmed, "page_count": r.page_count}
 
 
@@ -337,7 +354,7 @@ async def _citation_failures(session: AsyncSession, a: DocumentAnalysis, as_of) 
 
 async def _build_result(
     session, intake: Intake, a: DocumentAnalysis, segments: list[Segment], law, lang: Lang, as_of,
-    *, unverified_citations: bool = False,
+    *, unverified_citations: bool = False, truncated: bool = False,
 ):
     cits = _all_citations(a)
     infos = await lookup(session, [c.provision_id for c in cits], as_of)
@@ -364,6 +381,7 @@ async def _build_result(
         translation = translations[c.quote_ko] if chk.ok else Translation(status="not_verified")
         return {"provision_id": pid, "path": paths.get(pid, pid), "quote_ko": c.quote_ko,
                 "verified": chk.ok, "verify_error": chk.reason,
+                "effective": info.valid if info else None,
                 "version_warning": warning, **translation.citation_fields()}
 
     warnings: set[str | None] = set()
@@ -401,6 +419,27 @@ async def _build_result(
     must = [c for c in clauses if c["category"] == "must_check"]
     uncited = sum(not any(x["verified"] for x in c["citations"]) for c in must)
     confidence = "low" if unverified_citations or (must and uncited * 2 > len(must)) else a.confidence
+
+    # 서류 분석 설명에 나온 금액·기간 숫자가 근거 조문이나 서류 원문에 있는지 확인한다
+    num_sources: list[tuple[str, str]] = []
+    for info in infos.values():
+        num_sources.append((info.id, info.full_text))
+        if info.jo_id and info.jo_id != info.id:
+            num_sources.append((info.jo_id, info.jo_full_text))
+    num_sources.extend((i.provision_id, i.text_ko) for i in law)
+    num_sources.extend((f"document:{s.id}", s.text) for s in segments)
+    explanation_texts = [
+        *(f.explanation_simple for f in a.clauses if f.explanation_simple),
+        *(f.explanation_detail for f in a.clauses if f.explanation_detail),
+        *(c.explanation_simple for c in a.cautions if c.explanation_simple),
+        *(c.explanation_detail for c in a.cautions if c.explanation_detail),
+    ]
+    number_checks = check_numbers("\n".join(explanation_texts), num_sources) if explanation_texts else []
+    missing_numbers = [c for c in number_checks if c.status == "not_found"]
+    if missing_numbers:
+        log.info("document number checks not_found=%d %s", len(missing_numbers), [c.text for c in missing_numbers])
+        confidence = {"high": "medium", "medium": "low"}.get(confidence, "low")
+
     cautions = [
         {"title": c.title, "detail": c.explanation_detail, "explanation": c.explanation_detail,
          "explanation_simple": c.explanation_simple, "explanation_detail": c.explanation_detail, "kind": c.kind,
@@ -411,6 +450,7 @@ async def _build_result(
     # 근거 법령보다 새 판이 시행 중이면 상담 안내, 최신 판 확인을 못 했으면 공식 원문 대조 안내
     version_key = "law_outdated" if "outdated" in warnings else "law_unchecked" if "unchecked" in warnings else None
     notice = " ".join(x for x in (
+        t("document_truncated", lang) if truncated else None,
         t("document_citation_unverified", lang) if unverified_citations else None,
         t("low_confidence", lang) if confidence == "low" else None,
         t(version_key, lang) if version_key else None,
@@ -436,8 +476,40 @@ async def _build_result(
         "confidence": confidence,
         "needs_expert": a.needs_expert or confidence == "low" or version_key == "law_outdated",
         "notice": notice,
+        "truncated": truncated,
+        "number_checks": [c.as_dict() for c in number_checks],
         "not_immigration": intake.doc_kind == "not_immigration",
         "disclaimer": t("disclaimer", lang),
         "as_of": as_of.isoformat(),
         "law_sources": [{"provision_id": i.provision_id, "path": i.path} for i in law],
     }
+
+
+async def recover_orphaned_analyses(session: AsyncSession) -> tuple[int, int]:
+    """서버 재시작으로 백그라운드 작업이 끊긴 분석 건을 복구한다."""
+    failed = await session.execute(
+        text(
+            "UPDATE analyses SET status = 'failed', stage = NULL, job_id = NULL, "
+            "error = CASE WHEN lang = 'ko' "
+            "  THEN '서버가 재시작되어 분석이 중단되었습니다. 다시 시도해 주세요.' "
+            "  ELSE 'Phân tích bị gián đoạn do máy chủ khởi động lại. Hãy thử lại.' END, "
+            "updated_at = now() WHERE status = 'analyzing'"
+        )
+    )
+    canceled = await session.execute(
+        text(
+            "UPDATE analyses SET status = 'canceled', stage = NULL, job_id = NULL, "
+            "updated_at = now() WHERE status = 'uploaded'"
+        )
+    )
+    await session.commit()
+    return int(failed.rowcount or 0), int(canceled.rowcount or 0)
+
+
+async def cancel_running_tasks() -> None:
+    """서버 종료 시 실행 중인 백그라운드 분석 태스크를 정리한다."""
+    tasks = list(_tasks)
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)

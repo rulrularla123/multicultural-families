@@ -1,7 +1,7 @@
 // API.md 공통 규칙: 서버 주소 http://127.0.0.1:8000, 모든 요청에 X-Client-Id 헤더.
 import type { AnswerPayload, ChatMessage, Lang, StageEvent } from './types'
 
-const BASE = 'http://127.0.0.1:8000/api/v1'
+const BASE = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1').replace(/\/+$/, '')
 
 function clientId(): string {
   try {
@@ -112,8 +112,13 @@ export async function streamChat(body: ChatStreamBody, handlers: ChatStreamHandl
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let sawDoneOrAnswer = false
 
   const dispatch = (eventName: string, data: string) => {
+    if (eventName === 'done') {
+      sawDoneOrAnswer = true
+      return
+    }
     if (!data) return
     let payload: unknown
     try {
@@ -132,9 +137,11 @@ export async function streamChat(body: ChatStreamBody, handlers: ChatStreamHandl
         handlers.onReset()
         break
       case 'answer':
+        sawDoneOrAnswer = true
         handlers.onAnswer(payload as AnswerPayload)
         break
       case 'error': {
+        sawDoneOrAnswer = true
         const p = payload as { message?: string; detail?: string }
         handlers.onError(p.message ?? p.detail ?? 'error')
         break
@@ -142,23 +149,43 @@ export async function streamChat(body: ChatStreamBody, handlers: ChatStreamHandl
     }
   }
 
+  const flushFrame = (raw: string) => {
+    let eventName = 'message'
+    const dataLines: string[] = []
+    for (const line of raw.split('\n')) {
+      if (!line || line.startsWith(':')) continue
+      if (line.startsWith('event:')) eventName = line.slice(6).trim()
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
+    }
+    if (eventName !== 'message' || dataLines.length > 0) {
+      dispatch(eventName, dataLines.join('\n'))
+    }
+  }
+
   try {
     while (true) {
       const { value, done } = await reader.read()
       if (done) break
-      buffer += decoder.decode(value, { stream: true })
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
       let idx: number
       while ((idx = buffer.indexOf('\n\n')) !== -1) {
         const raw = buffer.slice(0, idx)
         buffer = buffer.slice(idx + 2)
-        let eventName = 'message'
-        let data = ''
-        for (const line of raw.split('\n')) {
-          if (line.startsWith('event:')) eventName = line.slice(6).trim()
-          else if (line.startsWith('data:')) data += line.slice(5).trim()
-        }
-        dispatch(eventName, data)
+        if (raw.trim()) flushFrame(raw)
       }
+    }
+    buffer += decoder.decode().replace(/\r\n/g, '\n')
+    let idx: number
+    while ((idx = buffer.indexOf('\n\n')) !== -1) {
+      const raw = buffer.slice(0, idx)
+      buffer = buffer.slice(idx + 2)
+      if (raw.trim()) flushFrame(raw)
+    }
+    if (buffer.trim()) {
+      flushFrame(buffer)
+    }
+    if (!sawDoneOrAnswer && !signal?.aborted) {
+      handlers.onError('stream_interrupted')
     }
   } catch (e) {
     if ((e as DOMException)?.name !== 'AbortError') handlers.onError('stream_interrupted')

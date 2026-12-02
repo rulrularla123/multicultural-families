@@ -13,7 +13,7 @@
 | LLM | OpenAI (구조화 출력 + 임베딩) | 구조화 출력으로 인용 조문을 받아 코드로 검증하기 쉽다. 기본 모델은 답변 `gpt-5`, 질의 재작성·요약 `gpt-5-mini`, 임베딩 `text-embedding-3-large`(1536차원). 환경변수로 교체한다 |
 | 법령 번역 | Azure Translator 표준 NMT (F0 리소스, 서버에서 HTTP 호출) | 검증된 한국어 인용·한국어 조문 요약만 번역한다. 표준 v3 `category=general`을 사용하고, 키 미설정·한도 초과·장애 시 다른 번역 API나 LLM으로 대체하지 않는다. [처리 기준](decisions/law-translation-2026-11-17.md) |
 | 마이그레이션 | Alembic | 스키마 변경 이력 관리 |
-| 테스트 | pytest (서버), `npm run build`·`npm run lint` (화면) | CI에서 Postgres+pgvector 서비스로 실행 |
+| 테스트 | pytest (서버), `npm run build`·`npm run lint`·`npm test` Vitest (화면) | CI에서 백엔드(Postgres+pgvector)와 프론트엔드 검사를 각각 실행 |
 | 개발용 LLM 대체 | `LLM_FAKE=true` | API 키 없이 화면 흐름을 확인한다. 모든 문구에 개발용 표시를 붙이고, 시연 때는 반드시 끈다 |
 
 ## 선택하지 않은 것과 이유

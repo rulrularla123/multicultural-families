@@ -1,8 +1,8 @@
 import { ArrowUpRight, ChevronLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 import { getProvision, getRelatedProvisions } from '../api/provisions'
-import type { ProvisionDetail, RelatedProvision } from '../api/types'
+import type { Lang, ProvisionDetail, RelatedProvision } from '../api/types'
 import { ErrorBox, Loading } from '../components/States'
 import LegalTranslation from '../components/LegalTranslation'
 
@@ -56,6 +56,11 @@ export default function Provision({ id }: { id: string }) {
             <span className={`badge ${provision.effective ? 'badge--general' : 'badge--caution'}`}>
               {provision.effective ? t('provision.current') : t('provision.notCurrent')}
             </span>
+            {provision.effective_to && (
+              <span className="page-desc" style={{ marginLeft: 8 }}>
+                {t('provision.repealedOn').replace('{date}', fmtDate(lang, provision.effective_to))}
+              </span>
+            )}
           </div>
 
           {(lang === 'vi' || summary) && (
@@ -92,17 +97,20 @@ export default function Provision({ id }: { id: string }) {
   )
 }
 
+function fmtDate(lang: Lang, iso: string | null | undefined, time = false): string {
+  if (!iso) return '—'
+  return new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'ko-KR', {
+    dateStyle: 'medium',
+    ...(time ? { timeStyle: 'short', timeZone: 'Asia/Seoul' } : {}),
+  }).format(new Date(iso))
+}
+
 function VersionBox({ provision: p }: { provision: ProvisionDetail }) {
   const { lang, t } = useApp()
   const status = p.version_status ?? 'unknown'
-  const warning = p.version_warning ?? (status === 'outdated' ? 'outdated' : 'unchecked')
-  const fmt = (iso: string | null | undefined, time = false) =>
-    iso
-      ? new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'ko-KR', {
-          dateStyle: 'medium',
-          ...(time ? { timeStyle: 'short', timeZone: 'Asia/Seoul' } : {}),
-        }).format(new Date(iso))
-      : '—'
+  const warning =
+    p.version_warning ?? (status === 'outdated' ? 'outdated' : status === 'unknown' ? 'unchecked' : null)
+  const fmt = (iso: string | null | undefined, time = false) => fmtDate(lang, iso, time)
   const badge = status === 'outdated' ? 'badge--caution' : warning ? 'badge--caution' : 'badge--general'
   const official = p.official_url ?? p.source_url
 
@@ -121,6 +129,12 @@ function VersionBox({ provision: p }: { provision: ProvisionDetail }) {
           <dt>{t('provision.version.effective')}</dt>
           <dd>{fmt(p.effective_from)}</dd>
         </div>
+        {p.effective_to && (
+          <div>
+            <dt>{t('provision.version.repealed')}</dt>
+            <dd>{fmt(p.effective_to)}</dd>
+          </div>
+        )}
         <div>
           <dt>{t('provision.version.checked')}</dt>
           <dd>

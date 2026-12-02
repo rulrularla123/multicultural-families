@@ -268,8 +268,9 @@ def test_us04_citations_carry_verification_fields_like_chat(client):
     assert cited
     for c in cited:
         assert {"provision_id", "quote_ko", "quote_translation", "translation_status", "translation_provider",
-                "verified", "verify_error", "version_warning"} <= c.keys()
+                "verified", "verify_error", "effective", "version_warning"} <= c.keys()
         assert c["verified"] is True and c["verify_error"] is None  # LLM_FAKE 인용은 적재된 원문에서 가져온다
+        assert c["effective"] is True
 
 
 @pytest.mark.db

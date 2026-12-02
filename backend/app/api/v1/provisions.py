@@ -57,7 +57,8 @@ async def get_provision(id: str = Query(..., examples=["출입국관리법:J25"]
     today = today_kr()
     starts = [d for d in (r.effective_from, r.doc_from) if d]
     ends = [d for d in (r.effective_to, r.doc_to) if d]
-    effective = r.status == "in_force" and all(d <= today for d in starts) and all(d > today for d in ends)
+    doc_active = r.status == "in_force" or (r.status == "not_yet" and r.doc_from is not None and r.doc_from <= today)
+    effective = doc_active and all(d <= today for d in starts) and all(d > today for d in ends)
     return ProvisionOut(
         id=r.id,
         document_id=r.document_id,

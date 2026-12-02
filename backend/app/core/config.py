@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # 서류 분석 LLM 호출(첫 분석 + 인용 재생성)이 이보다 오래 걸리면 분석 실패로 처리한다 (백로그 US-04 설계값).
     # 2026-12-02 90초 → 180초: 배포 주소에서 실제 AI 분석 단계가 약 87초 걸렸다
     analysis_timeout_seconds: float = 180.0
+    chat_timeout_seconds: float = 90.0
+    intake_timeout_seconds: float = 45.0
     # 모델명은 환경변수로 교체한다. fast 모델은 질의 재작성·조문 요약에 사용.
     openai_chat_model: str = "gpt-5"
     openai_fast_model: str = "gpt-5-mini"
@@ -47,6 +49,7 @@ class Settings(BaseSettings):
     # 국가법령정보센터 Open API 인증값(OC). 있으면 `python -m ingest versions`가 법제처 공식 현행 판과 비교한다.
     # 없으면 legalize-kr과 비교한다
     law_go_kr_oc: str = ""
+    github_token: str = ""
     # 최신 판 확인이 이보다 오래됐으면 답변·조문 화면에 "최신 판 확인 필요"를 표시한다
     law_version_max_age_days: int = 7
     # 서버가 켜져 있는 동안 이 주기(시간)마다 최신 판을 확인하고, 새 판이 시행 중인 법령만 다시 받아 요약·임베딩한다.
@@ -54,6 +57,14 @@ class Settings(BaseSettings):
     law_sync_interval_hours: float = 24
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    # 분당 요청 제한 (0 이하이면 끔). 공개 데모 시 OpenAI/Azure 과다 호출 방지
+    rate_limit_chat_per_min: int = 30
+    rate_limit_documents_per_min: int = 10
+    rate_limit_search_per_min: int = 60
+
+    # 운영/사용량 조회용 관리자 키 (/api/v1/usage/summary). 비어 있으면 403으로 막는다
+    admin_api_key: str = ""
 
 
 @lru_cache

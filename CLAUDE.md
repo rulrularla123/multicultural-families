@@ -37,7 +37,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 서버: Python·FastAPI (비동기, SQLAlchemy async)
 - DB: PostgreSQL + pgvector, 마이그레이션은 Alembic
 - LLM: OpenAI (구조화 출력 + 임베딩). 서버에서만 호출
-- 테스트: pytest(서버), `npm run build`·`npm run lint`(화면). LLM은 `LLM_FAKE=true` 또는 테스트 대역으로 대신한다
+- 테스트: pytest(서버), `npm run build`·`npm run lint`·`npm test`(화면). LLM은 `LLM_FAKE=true` 또는 테스트 대역으로 대신한다
 - 실행 명령: README "실행 방법"에 실제로 돌려 본 명령만 적는다. 추측한 명령은 적지 않는다
 
 ## 도메인 핵심 (코드를 쓸 때 지킬 것)

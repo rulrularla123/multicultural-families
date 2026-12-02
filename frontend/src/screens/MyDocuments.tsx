@@ -1,30 +1,63 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { useApp } from '../AppContext'
-import { deleteAnalysis, listMyAnalyses } from '../api/documents'
+import { useCallback, useEffect, useState } from 'react'
+import { useApp } from '../appState'
+import { cancelAnalysis, deleteAnalysis, listMyAnalyses } from '../api/documents'
 import type { AnalysisListItem } from '../api/types'
 import AnalysisTable from '../components/AnalysisTable'
 import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorBox, Loading } from '../components/States'
 
 export default function MyDocuments() {
-  const { t, navigate } = useApp()
+  const { t, navigate, refreshDocuments } = useApp()
   const [items, setItems] = useState<AnalysisListItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [reloadTick, setReloadTick] = useState(0)
 
-  function load() {
+  const reload = useCallback(() => {
     setError(null)
-    listMyAnalyses()
-      .then(setItems)
-      .catch(() => setError(t('common.error.generic')))
-  }
+    setActionError(null)
+    setReloadTick((n) => n + 1)
+  }, [])
 
-  useEffect(load, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let active = true
+    listMyAnalyses()
+      .then((list) => {
+        if (!active) return
+        setItems(list)
+        setError(null)
+      })
+      .catch(() => {
+        if (active) setError(t('common.error.generic'))
+      })
+    return () => {
+      active = false
+    }
+  }, [reloadTick, t])
 
   async function remove(id: string) {
     if (!window.confirm(t('myDocuments.deleteConfirm'))) return
-    await deleteAnalysis(id)
-    load()
+    setActionError(null)
+    try {
+      await deleteAnalysis(id)
+      refreshDocuments()
+      reload()
+    } catch {
+      setActionError(t('myDocuments.actionError'))
+    }
+  }
+
+  async function cancel(id: string) {
+    if (!window.confirm(t('myDocuments.cancelConfirm'))) return
+    setActionError(null)
+    try {
+      await cancelAnalysis(id)
+      refreshDocuments()
+      reload()
+    } catch {
+      setActionError(t('myDocuments.actionError'))
+    }
   }
 
   return (
@@ -42,7 +75,8 @@ export default function MyDocuments() {
         }
       />
 
-      {error && <ErrorBox message={error} onRetry={load} />}
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      {actionError && <ErrorBox message={actionError} />}
       {!items && !error && <Loading />}
       {items && items.length === 0 && (
         <EmptyState
@@ -54,7 +88,9 @@ export default function MyDocuments() {
           }
         />
       )}
-      {items && items.length > 0 && <AnalysisTable items={items} onDelete={(id) => void remove(id)} />}
+      {items && items.length > 0 && (
+        <AnalysisTable items={items} onCancel={(id) => void cancel(id)} onDelete={(id) => void remove(id)} />
+      )}
     </div>
   )
 }

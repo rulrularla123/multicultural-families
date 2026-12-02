@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useApp } from '../AppContext'
+import { useApp } from '../appState'
 
 export function Loading({ label }: { label?: string }) {
   const { t } = useApp()

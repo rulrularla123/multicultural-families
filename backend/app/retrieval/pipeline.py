@@ -38,7 +38,8 @@ SANCTION_SQL = text(
       AND (pj.effective_to IS NULL OR pj.effective_to > :as_of)
       AND (d.effective_from IS NULL OR d.effective_from <= :as_of)
       AND (d.effective_to IS NULL OR d.effective_to > :as_of)
-      AND d.status = 'in_force'
+      AND (d.status = 'in_force'
+           OR (d.status = 'not_yet' AND d.effective_from IS NOT NULL AND d.effective_from <= :as_of))
       AND (:include_samples OR NOT d.is_sample)
       AND pd.jo_id = ANY(:ids)
       AND ps.jo_id <> pd.jo_id
@@ -73,7 +74,7 @@ def _trim_article(full_text: str, heading: str, hangs: list, matched: set[str]) 
 PROVISIONS_SQL = text(
     """
     SELECT p.id, p.path, p.full_text_ko, p.effective_from, p.effective_to,
-           d.id AS document_id, d.title_ko, d.title_vi, d.doc_type, d.status,
+           d.id AS document_id, d.title_ko, d.title_vi, d.doc_type, d.status, d.effective_from AS doc_from,
            (SELECT c.content FROM chunks c
              WHERE c.jo_id = p.id AND c.kind = 'azure_translated_summary' AND c.lang = 'vi' LIMIT 1) AS summary_vi
     FROM provisions p JOIN legal_documents d ON d.id = p.document_id
@@ -237,7 +238,10 @@ async def retrieve(
     sanction_ids = list(dict.fromkeys(r.sanction_id for r in sorted(pairs, key=lambda r: rank.get(r.duty_id, 99))))
     if sanction_ids:
         srows = (await session.execute(PROVISIONS_SQL, {"ids": sanction_ids})).all()
-        by_id = {r.id: r for r in srows if r.status == "in_force"}
+        by_id = {
+            r.id: r for r in srows
+            if r.status == "in_force" or (r.status == "not_yet" and r.doc_from is not None and r.doc_from <= as_of)
+        }
         duty_of = {r.sanction_id: r.duty_id for r in pairs}
         sanctions = [
             ContextItem(r.id, r.document_id, r.title_ko, r.title_vi, r.doc_type, r.path, r.full_text_ko,

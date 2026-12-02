@@ -54,7 +54,8 @@
 | 서버 | Python·FastAPI (비동기) |
 | DB | PostgreSQL + pgvector |
 | LLM | OpenAI (구조화 출력, 임베딩). 서버에서만 호출 |
-| 테스트 | pytest(서버), 빌드·린트(화면). `LLM_FAKE`로 LLM 없이 흐름 확인 |
+| 법령 번역 | Azure Translator 표준 NMT (F0, 서버 호출) |
+| 테스트 | pytest(서버), 빌드·린트·Vitest(화면). `LLM_FAKE`로 LLM 없이 흐름 확인 |
 
 ## 5. 화면 구조
 

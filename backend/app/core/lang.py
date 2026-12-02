@@ -46,6 +46,10 @@ MESSAGES: dict[str, dict[Lang, str]] = {
         "ko": "원문 확인 필요: 분석에 사용한 일부 인용을 검증하지 못했습니다. 공식 법령 원문과 대조해 주세요.",
         "vi": "Cần kiểm tra văn bản gốc: Một số trích dẫn trong bản phân tích chưa được xác minh. Hãy đối chiếu với văn bản pháp luật chính thức.",
     },
+    "document_truncated": {
+        "ko": "문서가 길어 앞부분 약 40,000자까지만 분석했습니다. 뒷부분이 중요하면 나누어 다시 올려 주세요.",
+        "vi": "Tài liệu quá dài nên chỉ phân tích khoảng 40.000 ký tự đầu. Nếu phần sau quan trọng, hãy tách nhỏ để tải lên lại.",
+    },
     "citation_unverified": {
         "vi": "Không thể xác minh trích dẫn trong câu trả lời. Vui lòng hỏi lại hoặc liên hệ "
               "Trung tâm tư vấn người nước ngoài (☎ 1345).",

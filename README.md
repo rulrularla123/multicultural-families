@@ -95,7 +95,8 @@ npm run dev
 
 - 화면 `http://localhost:5173`, 서버 상태 `http://127.0.0.1:8000/health`. DB는 PostgreSQL 16 + pgvector, 호스트 포트 5433입니다.
 - `LLM_FAKE=true`는 키 없이 흐름만 확인하는 개발용 응답입니다. 실제 AI 연결은 서버의 `OPENAI_API_KEY`, 법령 번역은 `AZURE_TRANSLATOR_KEY`가 필요합니다. 자세한 설정은 [백엔드 실행 안내](backend/README.md)를 따릅니다.
-- 테스트: `cd backend && TEST_DB=1 .venv/bin/pytest -q`, 화면은 `npm run build`·`npm run lint`.
+- 테스트: `cd backend && TEST_DB=1 .venv/bin/pytest -q`, 화면은 `npm run build`·`npm run lint`·`npm test`(Vitest).
+- Docker로 DB·서버·화면을 한 번에 띄우기: 저장소 루트에서 `LLM_FAKE=true docker compose up -d --build` → 화면 `http://localhost:8080` (nginx가 `/api/`·`/health`를 서버로 넘김). 화면의 서버 주소는 `frontend/.env.example`의 `VITE_API_BASE_URL`로 바꾼다.
 
 </details>
 

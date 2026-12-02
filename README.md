@@ -6,12 +6,15 @@
 
 ## 배포 주소
 
-> 준비 중입니다. 배포 후 이 자리에 공개 주소를 적습니다. 배포 전에 정할 것과 고칠 것은 [배포 준비 점검](docs/decisions/deploy-readiness-2026-12-02.md)에 있습니다.
+**https://moabom-ten.vercel.app**
 
 | 항목 | 주소 |
 | --- | --- |
-| 서비스 화면 | (배포 후 추가) |
-| 서버 상태 확인 | (배포 후 추가) `/health` |
+| 서비스 화면 | https://moabom-ten.vercel.app |
+| 서버 상태 확인 | https://moabom-ten.vercel.app/health |
+
+- Vercel에 배포했습니다(2026-12-02). 실제 AI(OpenAI)가 연결돼 있어 질문·분석마다 비용이 듭니다. 시연용 가상 서류만 올려 주세요.
+- 서류 분석은 1~2분 걸립니다. 배포 상태와 남은 확인 사항은 [배포 점검](docs/decisions/deploy-readiness-2026-12-02.md)에 있습니다.
 
 ## 데모 계정
 
@@ -28,7 +31,7 @@
 | **조문 원문** | **서류 분석 질문** |
 | ![조문 원문과 관련 조문](docs/images/05-provision-ko.png) | ![개인 상황 질문](docs/images/03-questions-ko.png) |
 
-화면은 2026-12-02 `main`을 로컬에서 `LLM_FAKE=true`(개발용 가짜 응답)로 실행해 찍었습니다. 그래서 답변에 `[DEV FAKE RESPONSE]` 표시가 있습니다. 첫 화면은 베트남어가 기본입니다([베트남어 홈](docs/images/01-home-vi.png)).
+화면은 2026-12-02 배포 주소에서 실제 AI로 가상 안내문을 분석해 찍었습니다. 첫 화면은 베트남어가 기본입니다([베트남어 홈](docs/images/01-home-vi.png)).
 
 ## 핵심 흐름
 

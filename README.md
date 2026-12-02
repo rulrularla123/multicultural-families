@@ -4,6 +4,13 @@
 
 > 법률 정보 제공 서비스이며 법률 자문이나 체류 허가가 아닙니다.
 
+## 이 저장소 읽는 법
+
+- 무엇을 왜 만들었나 → [docs/PRD.md](docs/PRD.md)
+- 어떻게 판단했나 → [docs/decisions/](docs/decisions/)
+- AI를 어떻게 통제했나 → [CLAUDE.md](CLAUDE.md), [.claude/](.claude/), [docs/domain/ai-check-log.md](docs/domain/ai-check-log.md)
+- 어떻게 실행하고 시연 전에 무엇을 점검하나 → [docs/RUNBOOK.md](docs/RUNBOOK.md)
+
 ## 팀
 
 | 항목 | 내용 |
@@ -61,7 +68,7 @@ docs/       PRD, 백로그, API, 데이터 구조, 디자인
 
 ## 실행 방법
 
-팀의 [백엔드 실행 안내](backend/README.md)에 기록된 실행 절차입니다. 이번 문서 수정에서 새로 실행한 결과를 뜻하지 않습니다. Python 3.12·Docker·Node.js가 필요합니다.
+새 폴더에서 처음부터 실행하고 핵심 흐름을 점검하는 절차와 알려진 제한사항은 [RUNBOOK](docs/RUNBOOK.md)에 있습니다. 환경변수 이름은 [.env.example](.env.example)을 `backend/.env`로 복사해 채웁니다. 아래는 팀의 [백엔드 실행 안내](backend/README.md)에 기록된 빠른 실행 절차입니다. 이번 문서 수정에서 새로 실행한 결과를 뜻하지 않습니다. Python 3.12·Docker·Node.js가 필요합니다.
 
 저장소 루트에서 서버를 준비합니다.
 

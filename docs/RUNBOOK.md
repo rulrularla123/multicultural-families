@@ -93,3 +93,34 @@ TEST_DB=1 .venv/bin/python -m pytest -q
 - 프론트엔드 빌드·린트가 통과했다. 빌드의 청크 크기 경고 1건과 린트 경고 4건을 기록했다.
 - Chrome에서 질문 답변과 조문 원문, 가상 DOCX 분석, 체크리스트 3개 저장·새로고침 후 유지, 새 브라우저 프로필의 빈 분석 목록을 확인했다. 기본 화면은 베트남어로 표시되지만 HTML의 `lang` 값은 `ko`로 유지된다. 화면 언어 전환은 브라우저에서 확인했고, 페이지 언어 메타데이터는 수정 후보로 남겼다.
 - 별도 PC에서의 실행, 실제 OpenAI·Azure 응답과 번역 품질, 최신 법령 판 확인·동기화는 이번 검증 범위에 포함되지 않았다. 검증 DB의 `laws_unchecked`는 11이고 `laws_checked_at`은 `null`이었다.
+
+## 7. 데모 전 점검 (발표 당일 아침)
+
+발표 장비에서 순서대로 확인한다. 하나라도 다르면 시연 전에 원인을 찾는다.
+
+| 순서 | 확인 | 기대 결과 |
+| --- | --- | --- |
+| 1 | `git switch main && git pull --ff-only && git log --oneline -1` | 팀이 확정한 동결 커밋과 같다 |
+| 2 | Docker 엔진 실행 후 `backend/`에서 `docker compose -p multicultural-dec01 up -d --wait db` | DB 컨테이너가 healthy |
+| 3 | `curl -fsS http://127.0.0.1:8000/health` | `status: ok`, `documents: 11`, `provisions: 4396`, `chunks: 768` |
+| 4 | 같은 응답의 `llm_fake` | 실제 모델로 시연하면 `false`, 대역으로 시연하면 `true`이고 화면에 `[DEV FAKE RESPONSE]`가 보인다는 것을 발표에서 먼저 말한다 |
+| 5 | 같은 응답의 `embedded` | 실제 모델 시연이면 0보다 크다. 0이면 벡터 검색 없이 BM25·관계 확장만 쓴다 |
+| 6 | 같은 응답의 `laws_unchecked`·`laws_checked_at` | 최신 판 확인을 했으면 `laws_checked_at`에 날짜가 있다. 안 했으면 근거 카드에 "최신 판 확인 필요"가 뜬다는 것을 알고 시연한다 |
+| 7 | Chrome 시크릿 창으로 `http://127.0.0.1:5173/` | 기본 화면이 베트남어, "법률 자문·허가 아님" 안내가 보인다 |
+| 8 | 4절 표의 질문 1개와 가상 DOCX 1개를 미리 한 번 실행 | 답변·근거 조문, 분석 결과·체크리스트가 끝까지 나온다 |
+| 9 | 시연 파일 | [가상 안내문](../backend/data/demo/demo-extension-supplement-notice.docx)만 쓴다. 실제 서류·실명은 쓰지 않는다 |
+
+## 8. 알려진 제한사항
+
+발표의 "못 한 것"에 쓴다. 근거는 각 줄의 문서·기록이다.
+
+| 제한 | 지금 상태 | 근거 |
+| --- | --- | --- |
+| 실제 모델 품질 | 실제 OpenAI 답변·분석과 Azure 번역 품질, 응답 시간은 측정하지 않았다. 테스트와 점검은 `LLM_FAKE=true`로 했다 | 6절 점검 결과, `logs/daily/2026-12-01-*.md` |
+| 벡터 검색 | 검증 DB의 임베딩이 0개다. 임베딩은 실제 키로 `ingest summarize`·`embed`를 돌려야 생긴다 | 2절 `/health`, [백엔드 실행 문서](../backend/README.md) |
+| 법령 최신 판 | 최신 판 확인을 실행하지 않아 `laws_unchecked`가 11이다 | 6절 점검 결과 |
+| 개인정보 마스킹 범위 | 외국인등록번호·주민등록번호·여권번호·휴대전화번호 패턴만 가린다. 실명·주소는 가리지 않아 가상 서류만 쓴다 | [PRD 7절](PRD.md#7-상태와-llm의-역할) |
+| 디버그 API 익명 격리 | `/api/v1/questions`·`/api/v1/usage/summary`는 `X-Client-Id`를 확인하지 않는다. 화면은 이 API를 쓰지 않는다 | [API.md 4절](API.md#4-디버그운영용) |
+| 서류 형식 | 글자가 있는 PDF·DOCX만 받는다. 스캔·사진 서류(OCR), 실제 서류 처리, 로그인, 체류 허가 판정은 MVP 범위 밖이다 | [mvp-scope.md](decisions/mvp-scope.md) |
+| 화면 | 휴대폰 폭은 확인하지 않았다. 페이지 HTML `lang`은 화면 언어와 관계없이 `ko`다. 서류 분석의 주의점 인용은 화면에 따로 표시하지 않는다 | 6절 점검 결과, `frontend/src/screens/Result.tsx` |
+| 배포 | 공개 주소로 배포하지 않았다. 시연은 로컬 실행이다 | [law-versions.md](decisions/law-versions.md) |

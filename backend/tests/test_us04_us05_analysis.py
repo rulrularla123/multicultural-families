@@ -237,10 +237,29 @@ def test_us04_failed_citation_regenerates_analysis_once(client, svc, monkeypatch
     assert len(calls) == 2
     assert not calls[0].get("feedback")
     assert FAKE_PROVISION in calls[1]["feedback"]
-    assert FAKE_PROVISION not in str(result)
+    # 재생성 뒤에도 실패한 인용은 빼지 않고 "원문 확인 필요"(verified=false)로 표시한다 (CLAUDE.md 도메인 핵심, API.md 근거 항목)
+    failed = [c for x in result["clauses"] + result["cautions"] for c in x["citations"]
+              if c["provision_id"] == FAKE_PROVISION]
+    if second_fails:
+        assert failed and all(c["verified"] is False and c["verify_error"] for c in failed)
+        assert all(c["quote_translation"] == "" and c["translation_status"] == "not_verified" for c in failed)
+    else:
+        assert not failed
     assert ("원문 확인 필요" in (result["notice"] or "")) is second_fails
     if second_fails:
         assert result["confidence"] == "low" and result["needs_expert"]
+
+
+@pytest.mark.db
+def test_us04_citations_carry_verification_fields_like_chat(client):
+    """US-04 (LLM): 서류 분석 인용도 질문 답변 근거 항목과 같은 검증 필드를 쓴다 (API.md 1절 근거 항목·version_warning 문단)."""
+    result = _reviewed(client)["result"]
+    cited = [c for x in result["clauses"] + result["cautions"] for c in x["citations"]]
+    assert cited
+    for c in cited:
+        assert {"provision_id", "quote_ko", "quote_translation", "translation_status", "translation_provider",
+                "verified", "verify_error", "version_warning"} <= c.keys()
+        assert c["verified"] is True and c["verify_error"] is None  # LLM_FAKE 인용은 적재된 원문에서 가져온다
 
 
 @pytest.mark.db

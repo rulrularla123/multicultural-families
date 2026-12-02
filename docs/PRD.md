@@ -1,6 +1,6 @@
 # PRD (제품 요구사항 문서) v2.0
 
-- 프로젝트: 다문화가족 체류 AI 도우미
+- 프로젝트: 모아봄 (다문화가족 체류 AI 도우미)
 - 작성일: 2026-11-09
 - 관련 문서: [백로그](requirements/backlog.md), [사용자 흐름](requirements/user-flows.md), [MVP 범위](decisions/mvp-scope.md), [기술 스택](STACK.md), [데이터 구조](DATA-MODEL.md), [API](API.md), [디자인](DESIGN.md)
 

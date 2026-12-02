@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProvider } from '../AppContext'
+import { ApiError } from '../api/client'
 import * as provisionsApi from '../api/provisions'
 import type { ProvisionDetail } from '../api/types'
 import { t } from '../i18n'
@@ -98,5 +99,13 @@ describe('Provision screen', () => {
     expect(screen.getByText(t('ko', 'provision.notCurrent'))).toBeInTheDocument()
     expect(screen.getByText(t('ko', 'provision.version.repealed'))).toBeInTheDocument()
     expect(screen.getByText(/폐지일:/)).toBeInTheDocument()
+  })
+
+  it('없는 조문 ID(404)면 "조문을 찾을 수 없음" 안내를 보여 준다 (US-02 실패)', async () => {
+    vi.mocked(provisionsApi.getProvision).mockRejectedValue(new ApiError(404, 'Provision not found.'))
+    renderProvision('missing-id')
+
+    await waitFor(() => expect(screen.getByText(t('ko', 'provision.notFound'))).toBeInTheDocument())
+    expect(screen.queryByText(t('ko', 'provision.error'))).not.toBeInTheDocument()
   })
 })

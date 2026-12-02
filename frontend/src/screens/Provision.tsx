@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useApp } from '../appState'
+import { ApiError } from '../api/client'
 import { getProvision, getRelatedProvisions } from '../api/provisions'
 import type { Lang, ProvisionDetail, RelatedProvision } from '../api/types'
 import { ErrorBox, Loading } from '../components/States'
@@ -23,8 +24,8 @@ export default function Provision({ id }: { id: string }) {
         setProvision(p)
         setRelated(r)
       })
-      .catch(() => {
-        if (active) setError(t('provision.error'))
+      .catch((e) => {
+        if (active) setError(t(e instanceof ApiError && e.status === 404 ? 'provision.notFound' : 'provision.error'))
       })
       .finally(() => {
         if (active) setLoading(false)

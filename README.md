@@ -4,6 +4,14 @@
 
 > 법률 정보 제공 서비스이며 법률 자문이나 체류 허가가 아닙니다.
 
+| 질문하기 | 서류 분석 결과 |
+| --- | --- |
+| ![질문 답변과 근거 조문 카드](docs/images/02-chat-ko.png) | ![서류 분석 결과와 준비 체크리스트](docs/images/04-result-ko.png) |
+| **조문 원문** | **서류 분석 질문** |
+| ![조문 원문과 관련 조문](docs/images/05-provision-ko.png) | ![개인 상황 질문](docs/images/03-questions-ko.png) |
+
+화면은 2026-12-02 `main`을 로컬에서 `LLM_FAKE=true`(개발용 가짜 응답)로 실행해 찍었습니다. 그래서 답변에 `[DEV FAKE RESPONSE]` 표시가 있습니다. 첫 화면은 베트남어가 기본입니다([베트남어 홈](docs/images/01-home-vi.png)).
+
 ## 팀
 
 | 항목 | 내용 |

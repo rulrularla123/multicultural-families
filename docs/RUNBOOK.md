@@ -116,11 +116,11 @@ TEST_DB=1 .venv/bin/python -m pytest -q
 
 | 제한 | 지금 상태 | 근거 |
 | --- | --- | --- |
-| 실제 모델 품질 | 실제 OpenAI 답변·분석과 Azure 번역 품질, 응답 시간은 측정하지 않았다. 테스트와 점검은 `LLM_FAKE=true`로 했다 | 6절 점검 결과, `logs/daily/2026-12-01-*.md` |
+| 실제 모델 품질·시간 | 배포 주소에서 질문 1건·가상 서류 분석 1건만 실제 AI로 확인했다. 서류 분석은 약 115초 걸렸고 그중 AI 분석 단계가 약 87초로 시간 제한 90초에 가깝다. 답변 정확도·번역 품질은 평가셋으로 재지 않았다 | [배포 점검](decisions/deploy-readiness-2026-12-02.md) 2절 |
 | 벡터 검색 | 검증 DB의 임베딩이 0개다. 임베딩은 실제 키로 `ingest summarize`·`embed`를 돌려야 생긴다 | 2절 `/health`, [백엔드 실행 문서](../backend/README.md) |
 | 법령 최신 판 | 최신 판 확인을 실행하지 않아 `laws_unchecked`가 11이다 | 6절 점검 결과 |
 | 개인정보 마스킹 범위 | 외국인등록번호·주민등록번호·여권번호·휴대전화번호 패턴만 가린다. 실명·주소는 가리지 않아 가상 서류만 쓴다 | [PRD 7절](PRD.md#7-상태와-llm의-역할) |
 | 디버그 API 익명 격리 | `/api/v1/questions`·`/api/v1/usage/summary`는 `X-Client-Id`를 확인하지 않는다. 화면은 이 API를 쓰지 않는다 | [API.md 4절](API.md#4-디버그운영용) |
 | 서류 형식 | 글자가 있는 PDF·DOCX만 받는다. 스캔·사진 서류(OCR), 실제 서류 처리, 로그인, 체류 허가 판정은 MVP 범위 밖이다 | [mvp-scope.md](decisions/mvp-scope.md) |
 | 화면 | 휴대폰 폭은 확인하지 않았다. 페이지 HTML `lang`은 화면 언어와 관계없이 `ko`다. 서류 분석의 주의점 인용은 화면에 따로 표시하지 않는다 | 6절 점검 결과, `frontend/src/screens/Result.tsx` |
-| 배포 | 공개 주소로 배포하지 않았다. 시연은 로컬 실행이다 | [law-versions.md](decisions/law-versions.md) |
+| 배포 | https://moabom-ten.vercel.app 에 팀원이 Vercel로 배포했다. 배포한 코드는 `main`이 아니라 `fix/large-scale-fixes`(PR 전) 기준으로 보이며, 이 저장소에는 Vercel 설정·배포 기록이 없다 | [배포 점검](decisions/deploy-readiness-2026-12-02.md) 1절 |

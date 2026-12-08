@@ -222,9 +222,9 @@ def test_us04_unverifiable_citation_is_not_shown_as_verified(client, svc, monkey
     monkeypatch.setattr(svc, "run_analysis", _patched(svc.run_analysis, clauses=with_bad))
     result = _reviewed(client)["result"]
     cited = [c for x in result["clauses"] + result["cautions"] for c in x["citations"]]
-    for c in cited:
-        if c["provision_id"] == FAKE_PROVISION or c["quote_ko"] == bad[1].quote_ko:
-            assert c.get("verified") is False  # 보여 준다면 "원문 확인 필요"로만
+    flagged = [c for c in cited if c["provision_id"] == FAKE_PROVISION or c["quote_ko"] == bad[1].quote_ko]
+    # 가짜 인용은 빼지 않고 남겨서 verified=false("원문 확인 필요")로 보여 준다. 조용히 빠지면 이 assert가 실패한다
+    assert flagged and all(c.get("verified") is False for c in flagged)
 
 
 @pytest.mark.db

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from app import llm
 from app.generation.answer import LegalAnswer
-from app.generation.verify import CitationCheck
+from app.generation.verify import CitationCheck, ProvisionInfo, check_citation
 from app.retrieval.pipeline import ContextItem
 from app.retrieval.rewrite import RewrittenQuery
 from app.schemas.chat import ChatRequest
@@ -25,7 +25,22 @@ def answer(body="조문을 확인하세요 [1].", markers=(1,)):
     } for n in markers], confidence="high", needs_expert=False, follow_up_questions=[])
 
 
-def events(monkeypatch, answers, req=None, analysis=None, *, has_sources=True):
+def _citation_answer(quote_ko: str) -> LegalAnswer:
+    return LegalAnswer(answer="조문을 확인하세요 [1].", citations=[{
+        "marker": 1, "provision_id": "test:J1", "quote_ko": quote_ko, "quote_translation": quote_ko,
+    }], confidence="high", needs_expert=False, follow_up_questions=[])
+
+
+def _verify_against(info: ProvisionInfo):
+    """모의 _verify 대신 실제 check_citation으로 원문 일치를 검증한다 (events()의 기본값은 항상 통과시킨다)."""
+    async def verify(session, item, as_of):
+        checks = [check_citation(c.provision_id, c.quote_ko, info) for c in item.citations]
+        return item, checks, {c.provision_id: info for c in item.citations}
+
+    return verify
+
+
+def events(monkeypatch, answers, req=None, analysis=None, *, has_sources=True, verify=None):
     seen = []
     generated = []
 
@@ -42,14 +57,14 @@ def events(monkeypatch, answers, req=None, analysis=None, *, has_sources=True):
             await kwargs["on_text"](item.answer)
         return item
 
-    async def verify(session, item, as_of):
+    async def verify_all_ok(session, item, as_of):
         return item, [CitationCheck(c.provision_id, True) for c in item.citations], {}
 
     context = ContextItem("test:J1", "test", "모의 법령", None, "law", "제1조", "모의 조문", None,
                           date(2000, 1, 1), "in_force", 1.0, "search")
     monkeypatch.setattr(qa, "rewrite_query", rewrite)
     monkeypatch.setattr(qa, "generate_answer", generate)
-    monkeypatch.setattr(qa, "_verify", verify)
+    monkeypatch.setattr(qa, "_verify", verify or verify_all_ok)
     monkeypatch.setattr(qa, "retrieve", AsyncMock(return_value=[context] if has_sources else []))
     monkeypatch.setattr(qa, "_finish", AsyncMock())
 
@@ -104,6 +119,27 @@ def test_corrected_citations_after_retry_are_published(monkeypatch):
     assert payload["citations"][0]["verified"] is True
     assert payload["answer"] == "조문을 확인하세요 [1]."
     assert payload["confidence"] == "high"
+
+
+@pytest.mark.parametrize("second_fails", [False, True])
+def test_content_mismatch_citation_retries_once_then_marked_unverified(monkeypatch, second_fails):
+    """US-01 (정상): 인용문이 원문과 맞지 않으면 한 번 다시 생성한다. 그래도 맞지 않으면
+    빼지 않고 verified=false("원문 확인 필요")로 보여 준다 (US-04의 같은 검증과 같은 기준)."""
+    real_text = "체류기간 연장 허가를 받으려는 사람은 체류기간이 끝나기 전에 신청하여야 한다."
+    bad_text = "원문에 전혀 없는 지어낸 문장입니다"
+    info = ProvisionInfo(id="test:J1", full_text=real_text, jo_id=None, jo_full_text=real_text, valid=True)
+
+    answers = [_citation_answer(bad_text), _citation_answer(bad_text if second_fails else real_text)]
+    payload, _, generated, _ = events(monkeypatch, answers, verify=_verify_against(info))
+
+    assert len(generated) == 2  # 인용문이 원문과 맞지 않으면 한 번 다시 생성한다
+    cit = payload["citations"][0]
+    if second_fails:
+        assert cit["verified"] is False and cit["verify_error"]
+        assert payload["confidence"] == "low" and payload["needs_expert"]
+    else:
+        assert cit["verified"] is True and cit["quote_ko"] == real_text
+        assert payload["confidence"] == "high"
 
 
 def test_valid_citations_do_not_request_an_extra_generation(monkeypatch):
